@@ -295,6 +295,15 @@ footer .admin-link:hover{color:var(--red)}
 .chat-form input::placeholder{color:#555}
 .chat-form button{background:var(--red);border:none;color:#fff;font-family:var(--font-mono);font-weight:700;font-size:13px;letter-spacing:.08em;padding:0 20px;cursor:pointer}
 .chat-form button:disabled{background:#1c1c1c;color:#666}
+.chat-form .attach{background:var(--black);border:none;border-right:1px solid var(--line);color:var(--white);font-size:18px;letter-spacing:0;padding:0 14px}
+.chat-form .attach:disabled{opacity:.4}
+.bubble.has-img{padding:4px}
+.bubble .cap{padding:6px 8px 4px}
+.pic{display:block;max-width:100%;max-height:240px;cursor:zoom-in}
+.lightbox{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.94);display:none;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+.lightbox.open{display:flex}
+.lightbox img{max-width:100%;max-height:100%}
+
 
 .name-box{padding:28px 20px;display:flex;flex-direction:column;gap:14px;justify-content:center;flex:1}
 .name-box p{font-size:13.5px;color:var(--grey);line-height:1.6}
@@ -462,11 +471,15 @@ footer .admin-link:hover{color:var(--red)}
   <div class="chat-view" id="vBuyer">
     <div class="chat-msgs" id="buyerMsgs"></div>
     <form class="chat-form" id="buyerForm" autocomplete="off">
+      <button type="button" class="attach" id="buyerAttach" aria-label="Kirim foto">📷</button>
+      <input type="file" id="buyerFile" accept="image/*" hidden>
       <input id="buyerInput" type="text" maxlength="500" placeholder="Tulis pesan…">
       <button type="submit" id="buyerSend">KIRIM</button>
     </form>
   </div>
 </div>
+
+<div class="lightbox" id="lightbox"><img id="lightImg" alt=""></div>
 
 <div class="toast" id="toast"></div>
 
@@ -969,12 +982,52 @@ function stopMsgs(){ if (unsubMsgs){ unsubMsgs(); unsubMsgs = null; } }
 let pendingBill = null;   // bill yang menunggu nama panggilan diisi
 function showView(id){ ["vName","vBuyer"].forEach(v => g(v).classList.toggle("on", v === id)); }
 
+/* ---------- foto: dikecilkan di browser lalu disimpan di database ---------- */
+function loadImage(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload  = () => { URL.revokeObjectURL(url); res(im); };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Foto tidak bisa dibaca")); };
+    im.src = url;
+  });
+}
+async function compressImage(file){
+  if (!file.type || !file.type.startsWith("image/")) throw new Error("Bukan file gambar");
+  const im = await loadImage(file);
+  let side = 900, q = 0.7;
+  for (let i = 0; i < 6; i++){
+    const sc = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight));
+    const w = Math.max(1, Math.round(im.naturalWidth * sc)), h = Math.max(1, Math.round(im.naturalHeight * sc));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(im, 0, 0, w, h);
+    const out = c.toDataURL("image/jpeg", q);
+    if (out.length <= 230000) return out;
+    side = Math.round(side * 0.8); q = Math.max(0.45, q - 0.08);
+  }
+  throw new Error("Foto terlalu besar");
+}
+function bubbleHTML(m){
+  const isImg = typeof m.img === "string" && m.img.startsWith("data:image/");
+  const inner = (isImg ? `<img class="pic" src="${esc(m.img)}" alt="foto">` : "")
+              + (m.text ? `<div class="${isImg ? "cap" : ""}">${esc(m.text)}</div>` : "");
+  return `<div class="bubble ${isImg ? "has-img" : ""}">${inner}</div>`;
+}
+document.addEventListener("click", e => {
+  const lb = g("lightbox");
+  const p = e.target.closest(".pic");
+  if (p){ g("lightImg").src = p.src; lb.classList.add("open"); }
+  else if (e.target.closest("#lightbox")){ lb.classList.remove("open"); g("lightImg").removeAttribute("src"); }
+});
+
 /* ---------- render ---------- */
 function msgHTML(list){
   if (!list.length) return `<div class="chat-empty">Belum ada pesan.<br>Tulis pesan pertamamu 👇</div>`;
   return list.map(m => `
     <div class="msg ${m.from === "buyer" ? "me" : "them"}">
-      <div class="bubble">${esc(m.text)}</div>
+      ${bubbleHTML(m)}
       <div class="mt">${fmtTime(m.ts)}</div>
     </div>`).join("");
 }
@@ -1016,7 +1069,7 @@ g("chatClose").addEventListener("click", closePanel);
 function startBuyerChat(){
   if (!fbReady || !user || !buyerName) return;
   stopMsgs();
-  const q = query(ref(db, "messages/" + user.uid), limitToLast(200));
+  const q = query(ref(db, "messages/" + user.uid), limitToLast(60));
   unsubMsgs = onValue(q, snap => {
     const arr = []; snap.forEach(c => { arr.push(c.val()); });
     buyerMsgs = arr;
@@ -1029,14 +1082,34 @@ async function ensureAnon(){
   user = auth.currentUser;
 }
 
-// kirim satu pesan (maks 500 karakter sesuai Rules)
-async function sendBuyerMessage(text, preview){
+// kirim satu pesan (teks maks 500 karakter, foto maks ~230 KB sesuai Rules)
+async function sendBuyerPayload(payload, preview){
   await ensureAnon();
   if (!unsubMsgs) startBuyerChat();
   const uid = user.uid;
-  await set(push(ref(db, "messages/" + uid)), { from: "buyer", text, ts: serverTimestamp() });
-  await update(ref(db, "chatMeta/" + uid), { name: buyerName, last: (preview || text).slice(0, 100), ts: serverTimestamp(), unread: true });
+  await set(push(ref(db, "messages/" + uid)), { from: "buyer", ...payload, ts: serverTimestamp() });
+  await update(ref(db, "chatMeta/" + uid), { name: buyerName, last: String(preview).slice(0, 100), ts: serverTimestamp(), unread: true });
 }
+async function sendBuyerMessage(text, preview){ return sendBuyerPayload({ text }, preview || text); }
+
+g("buyerAttach").addEventListener("click", () => g("buyerFile").click());
+g("buyerFile").addEventListener("change", async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!f || needFb()) return;
+  const btn = g("buyerAttach");
+  btn.disabled = true;
+  try {
+    const img = await compressImage(f);
+    await sendBuyerPayload({ img }, "📷 Foto");
+    say("✓ Foto terkirim");
+  } catch (err){
+    console.error(err);
+    say(err && err.message === "Foto terlalu besar" ? "Foto terlalu besar, coba foto lain" : "Foto gagal dikirim");
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 // pecah teks panjang per baris supaya tiap pesan <= 480 karakter
 function splitText(text, max = 480){
