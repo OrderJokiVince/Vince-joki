@@ -286,6 +286,10 @@ footer .admin-link:hover{color:var(--red)}
 .msg.me .bubble{background:var(--red);color:#fff}
 .msg.them .bubble{background:#fff;color:#000}
 .mt{font-family:var(--font-mono);font-size:10px;color:#666;margin-top:4px}
+.tick{margin-left:7px;letter-spacing:.02em}
+.tick.sent{color:#8f8f8f}
+.tick.wait{color:#666}
+.tick.read{color:var(--red);font-weight:700}
 
 .chat-form{display:flex;border-top:1px solid var(--line)}
 .chat-form input{
@@ -302,7 +306,12 @@ footer .admin-link:hover{color:var(--red)}
 .pic{display:block;max-width:100%;max-height:240px;cursor:zoom-in}
 .lightbox{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.94);display:none;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
 .lightbox.open{display:flex}
-.lightbox img{max-width:100%;max-height:100%}
+.lightbox{flex-direction:column;gap:12px}
+.lightbox img{max-width:100%;max-height:calc(100% - 70px);object-fit:contain}
+.lb-bar{display:flex;gap:10px;justify-content:center}
+.lb-bar button{min-height:46px;padding:0 22px;font-family:var(--font-mono);font-weight:700;font-size:13px;letter-spacing:.06em;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer;border-radius:0}
+.lb-bar #lbSave{background:var(--red);border-color:var(--red)}
+.lb-bar button:active{transform:scale(.96)}
 
 
 .name-box{padding:28px 20px;display:flex;flex-direction:column;gap:14px;justify-content:center;flex:1}
@@ -479,7 +488,13 @@ footer .admin-link:hover{color:var(--red)}
   </div>
 </div>
 
-<div class="lightbox" id="lightbox"><img id="lightImg" alt=""></div>
+<div class="lightbox" id="lightbox">
+  <img id="lightImg" alt="">
+  <div class="lb-bar">
+    <button type="button" id="lbSave">⬇ Simpan</button>
+    <button type="button" id="lbClose">✕ Tutup</button>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -971,6 +986,8 @@ function needFb(){
 let user = null, panelOpen = false;
 let buyerName = localStorage.getItem("vbs_name") || "";
 let unsubMsgs = null, buyerMsgs = [];
+let adminReadAt = 0, lastMarked = 0, unsubRead = null;
+const pending = new Set();   // kunci pesan yang sedang dikirim
 const seenKey = "vbs_seen_admin_msgs";
 
 function setDot(n){
@@ -978,7 +995,11 @@ function setDot(n){
   d.textContent = n > 9 ? "9+" : n;
   d.classList.toggle("show", n > 0);
 }
-function stopMsgs(){ if (unsubMsgs){ unsubMsgs(); unsubMsgs = null; } }
+function stopMsgs(){
+  if (unsubMsgs){ unsubMsgs(); unsubMsgs = null; }
+  if (unsubRead){ unsubRead(); unsubRead = null; }
+  adminReadAt = 0; lastMarked = 0;
+}
 let pendingBill = null;   // bill yang menunggu nama panggilan diisi
 function showView(id){ ["vName","vBuyer"].forEach(v => g(v).classList.toggle("on", v === id)); }
 
@@ -1015,20 +1036,62 @@ function bubbleHTML(m){
               + (m.text ? `<div class="${isImg ? "cap" : ""}">${esc(m.text)}</div>` : "");
   return `<div class="bubble ${isImg ? "has-img" : ""}">${inner}</div>`;
 }
+function tickHTML(m, otherReadAt, pending, word){
+  if (pending.has(m.key)) return `<span class="tick wait">🕓${word ? " Mengirim…" : ""}</span>`;
+  if (typeof m.ts === "number" && m.ts <= otherReadAt) return `<span class="tick read">✓✓${word ? " Dibaca" : ""}</span>`;
+  return `<span class="tick sent">✓${word ? " Terkirim" : ""}</span>`;
+}
+let lbFile = null;   // foto yang sedang dibuka, disiapkan di awal supaya tombol Simpan langsung jalan
+function closeLightbox(){
+  g("lightbox").classList.remove("open");
+  g("lightImg").removeAttribute("src");
+  lbFile = null;
+}
+async function savePhoto(){
+  if (!lbFile) return;
+  try {
+    const file = await lbFile;
+    // HP / tablet: lembar bagikan → "Simpan Gambar" (masuk ke Foto)
+    if (navigator.maxTouchPoints > 1 && navigator.canShare && navigator.canShare({ files: [file] })){
+      try { await navigator.share({ files: [file] }); return; }
+      catch (e){ if (e && e.name === "AbortError") return; }   // dibatalkan = selesai
+    }
+    // Komputer: unduh langsung
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    if (typeof say === "function") say("✓ Foto disimpan");
+  } catch (err){
+    console.error(err);
+    if (typeof say === "function") say("Foto gagal disimpan");
+    else setStatus("Foto gagal disimpan.");
+  }
+}
 document.addEventListener("click", e => {
-  const lb = g("lightbox");
   const p = e.target.closest(".pic");
-  if (p){ g("lightImg").src = p.src; lb.classList.add("open"); }
-  else if (e.target.closest("#lightbox")){ lb.classList.remove("open"); g("lightImg").removeAttribute("src"); }
+  if (p){
+    g("lightImg").src = p.src;
+    g("lightbox").classList.add("open");
+    lbFile = fetch(p.src).then(r => r.blob())
+      .then(b => new File([b], "vince-bloxstore-" + Date.now() + ".jpg", { type: b.type || "image/jpeg" }));
+    lbFile.catch(() => {});
+    return;
+  }
+  if (e.target.closest("#lbSave")){ savePhoto(); return; }
+  if (e.target.closest("#lightbox")) closeLightbox();
 });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
 
 /* ---------- render ---------- */
 function msgHTML(list){
   if (!list.length) return `<div class="chat-empty">Belum ada pesan.<br>Tulis pesan pertamamu 👇</div>`;
-  return list.map(m => `
+  const lastOwn = list.map(m => m.from).lastIndexOf("buyer");
+  return list.map((m, i) => `
     <div class="msg ${m.from === "buyer" ? "me" : "them"}">
       ${bubbleHTML(m)}
-      <div class="mt">${fmtTime(m.ts)}</div>
+      <div class="mt">${fmtTime(m.ts)}${m.from === "buyer" ? tickHTML(m, adminReadAt, pending, i === lastOwn) : ""}</div>
     </div>`).join("");
 }
 function paint(box, html){
@@ -1056,6 +1119,7 @@ function openPanel(){
   g("chatPanel").classList.add("open");
   markSeen();
   renderPanel();
+  markRead();
 }
 function closePanel(){
   panelOpen = false;
@@ -1069,14 +1133,32 @@ g("chatClose").addEventListener("click", closePanel);
 function startBuyerChat(){
   if (!fbReady || !user || !buyerName) return;
   stopMsgs();
-  const q = query(ref(db, "messages/" + user.uid), limitToLast(60));
+  const uid = user.uid;
+  const q = query(ref(db, "messages/" + uid), limitToLast(60));
   unsubMsgs = onValue(q, snap => {
-    const arr = []; snap.forEach(c => { arr.push(c.val()); });
+    const arr = []; snap.forEach(c => { arr.push({ key: c.key, ...c.val() }); });
     buyerMsgs = arr;
-    if (panelOpen){ markSeen(); renderPanel(); }
+    if (panelOpen){ markSeen(); renderPanel(); markRead(); }
     else setDot(Math.max(0, replyCount() - Number(localStorage.getItem(seenKey) || 0)));
   }, err => console.error("chat:", err));
+  // kapan Vince terakhir membaca (untuk tanda ✓✓)
+  unsubRead = onValue(ref(db, "readState/" + uid), snap => {
+    const v = snap.val() || {};
+    adminReadAt = Number(v.admin) || 0;
+    if (panelOpen) renderPanel();
+  }, () => {});
 }
+// tandai pesan Vince sebagai sudah dibaca pembeli
+function markRead(){
+  if (!panelOpen || !user || !fbReady || document.hidden) return;
+  const ts = buyerMsgs.filter(m => m.from === "admin" && typeof m.ts === "number").map(m => m.ts);
+  const newest = ts.length ? Math.max(...ts) : 0;
+  if (newest > lastMarked){
+    lastMarked = newest;
+    set(ref(db, "readState/" + user.uid + "/buyer"), serverTimestamp()).catch(() => {});
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) markRead(); });
 async function ensureAnon(){
   if (!user){ await signInAnonymously(auth); }
   user = auth.currentUser;
@@ -1087,8 +1169,15 @@ async function sendBuyerPayload(payload, preview){
   await ensureAnon();
   if (!unsubMsgs) startBuyerChat();
   const uid = user.uid;
-  await set(push(ref(db, "messages/" + uid)), { from: "buyer", ...payload, ts: serverTimestamp() });
-  await update(ref(db, "chatMeta/" + uid), { name: buyerName, last: String(preview).slice(0, 100), ts: serverTimestamp(), unread: true });
+  const r = push(ref(db, "messages/" + uid));
+  pending.add(r.key);
+  try {
+    await set(r, { from: "buyer", ...payload, ts: serverTimestamp() });
+    await update(ref(db, "chatMeta/" + uid), { name: buyerName, last: String(preview).slice(0, 100), ts: serverTimestamp(), unread: true });
+  } finally {
+    pending.delete(r.key);
+    if (panelOpen) renderPanel();   // 🕓 berubah jadi ✓
+  }
 }
 async function sendBuyerMessage(text, preview){ return sendBuyerPayload({ text }, preview || text); }
 
