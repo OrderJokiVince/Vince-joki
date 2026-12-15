@@ -85,6 +85,10 @@ body{background:var(--black);color:var(--white);font-family:var(--font-body);ove
 .msg.me .bubble{background:var(--red);color:#fff}
 .msg.them .bubble{background:#fff;color:#000}
 .mt{font-family:var(--font-mono);font-size:10px;color:#666;margin-top:4px}
+.tick{margin-left:7px;letter-spacing:.02em}
+.tick.sent{color:#8f8f8f}
+.tick.wait{color:#666}
+.tick.read{color:var(--red);font-weight:700}
 .reply{display:flex;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .reply input{flex:1;min-width:0;background:var(--black);border:none;color:var(--white);font-family:var(--font-body);font-size:15px;padding:17px 16px;outline:none;border-radius:0}
 .reply input::placeholder{color:#555}
@@ -97,7 +101,12 @@ body{background:var(--black);color:var(--white);font-family:var(--font-body);ove
 .pic{display:block;max-width:100%;max-height:240px;cursor:zoom-in}
 .lightbox{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.94);display:none;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
 .lightbox.open{display:flex}
-.lightbox img{max-width:100%;max-height:100%}
+.lightbox{flex-direction:column;gap:12px}
+.lightbox img{max-width:100%;max-height:calc(100% - 70px);object-fit:contain}
+.lb-bar{display:flex;gap:10px;justify-content:center}
+.lb-bar button{min-height:46px;padding:0 22px;font-family:var(--font-mono);font-weight:700;font-size:13px;letter-spacing:.06em;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer;border-radius:0}
+.lb-bar #lbSave{background:var(--red);border-color:var(--red)}
+.lb-bar button:active{transform:scale(.96)}
 
 .quick{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;border-top:1px solid var(--line);scrollbar-width:none}
 .quick::-webkit-scrollbar{display:none}
@@ -193,7 +202,13 @@ body{background:var(--black);color:var(--white);font-family:var(--font-body);ove
   </div>
 </section>
 
-<div class="lightbox" id="lightbox"><img id="lightImg" alt=""></div>
+<div class="lightbox" id="lightbox">
+  <img id="lightImg" alt="">
+  <div class="lb-bar">
+    <button type="button" id="lbSave">⬇ Simpan</button>
+    <button type="button" id="lbClose">✕ Tutup</button>
+  </div>
+</div>
 
 <script type="module">
 const firebaseConfig = {
@@ -245,9 +260,15 @@ function setStatus(msg){
 
 let isAdmin = false, chats = [], active = null, msgs = [];
 let labels = {}, filter = "all", labelErr = "";
+let buyerReadAt = 0, lastMarkedA = 0, unsubRead = null;
+const pending = new Set();   // kunci pesan yang sedang dikirim
 let unsubList = null, unsubMsgs = null, unsubLabels = null;
 
-function stopMsgs(){ if (unsubMsgs){ unsubMsgs(); unsubMsgs = null; } }
+function stopMsgs(){
+  if (unsubMsgs){ unsubMsgs(); unsubMsgs = null; }
+  if (unsubRead){ unsubRead(); unsubRead = null; }
+  buyerReadAt = 0; lastMarkedA = 0;
+}
 function stopAll(){
   stopMsgs();
   if (unsubList){ unsubList(); unsubList = null; }
@@ -287,12 +308,53 @@ function bubbleHTML(m){
               + (m.text ? `<div class="${isImg ? "cap" : ""}">${esc(m.text)}</div>` : "");
   return `<div class="bubble ${isImg ? "has-img" : ""}">${inner}</div>`;
 }
+function tickHTML(m, otherReadAt, pending, word){
+  if (pending.has(m.key)) return `<span class="tick wait">🕓${word ? " Mengirim…" : ""}</span>`;
+  if (typeof m.ts === "number" && m.ts <= otherReadAt) return `<span class="tick read">✓✓${word ? " Dibaca" : ""}</span>`;
+  return `<span class="tick sent">✓${word ? " Terkirim" : ""}</span>`;
+}
+let lbFile = null;   // foto yang sedang dibuka, disiapkan di awal supaya tombol Simpan langsung jalan
+function closeLightbox(){
+  g("lightbox").classList.remove("open");
+  g("lightImg").removeAttribute("src");
+  lbFile = null;
+}
+async function savePhoto(){
+  if (!lbFile) return;
+  try {
+    const file = await lbFile;
+    // HP / tablet: lembar bagikan → "Simpan Gambar" (masuk ke Foto)
+    if (navigator.maxTouchPoints > 1 && navigator.canShare && navigator.canShare({ files: [file] })){
+      try { await navigator.share({ files: [file] }); return; }
+      catch (e){ if (e && e.name === "AbortError") return; }   // dibatalkan = selesai
+    }
+    // Komputer: unduh langsung
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    if (typeof say === "function") say("✓ Foto disimpan");
+  } catch (err){
+    console.error(err);
+    if (typeof say === "function") say("Foto gagal disimpan");
+    else setStatus("Foto gagal disimpan.");
+  }
+}
 document.addEventListener("click", e => {
-  const lb = g("lightbox");
   const p = e.target.closest(".pic");
-  if (p){ g("lightImg").src = p.src; lb.classList.add("open"); }
-  else if (e.target.closest("#lightbox")){ lb.classList.remove("open"); g("lightImg").removeAttribute("src"); }
+  if (p){
+    g("lightImg").src = p.src;
+    g("lightbox").classList.add("open");
+    lbFile = fetch(p.src).then(r => r.blob())
+      .then(b => new File([b], "vince-bloxstore-" + Date.now() + ".jpg", { type: b.type || "image/jpeg" }));
+    lbFile.catch(() => {});
+    return;
+  }
+  if (e.target.closest("#lbSave")){ savePhoto(); return; }
+  if (e.target.closest("#lightbox")) closeLightbox();
 });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
 
 /* ---------- tampilan ---------- */
 function showApp(on){
@@ -362,11 +424,12 @@ function renderConv(){
   g("convName").textContent = active.name;
   renderTools();
   const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  const lastOwn = msgs.map(m => m.from).lastIndexOf("admin");
   box.innerHTML = msgs.length
-    ? msgs.map(m => `
+    ? msgs.map((m, i) => `
         <div class="msg ${m.from === "admin" ? "me" : "them"}">
           ${bubbleHTML(m)}
-          <div class="mt">${fmtTime(m.ts)}</div>
+          <div class="mt">${fmtTime(m.ts)}${m.from === "admin" ? tickHTML(m, buyerReadAt, pending, i === lastOwn) : ""}</div>
         </div>`).join("")
     : `<div class="msgs-empty">Belum ada pesan.</div>`;
   if (stick || !box.dataset.init){ box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
@@ -416,14 +479,45 @@ function openConv(uid, name){
   g("msgs").dataset.init = "";
   stopMsgs();
   unsubMsgs = onValue(query(ref(db, "messages/" + uid), limitToLast(60)), snap => {
-    const arr = []; snap.forEach(c => { arr.push(c.val()); });
+    const arr = []; snap.forEach(c => { arr.push({ key: c.key, ...c.val() }); });
     msgs = arr;
-    if (active && active.uid === uid) renderConv();
+    if (active && active.uid === uid){ renderConv(); markReadAdmin(); }
   }, err => { console.error(err); setStatus("Pesan gagal dimuat."); });
+  // kapan pembeli terakhir membaca (untuk tanda ✓✓)
+  unsubRead = onValue(ref(db, "readState/" + uid), snap => {
+    const v = snap.val() || {};
+    buyerReadAt = Number(v.buyer) || 0;
+    if (active && active.uid === uid) renderConv();
+  }, () => {});
   update(ref(db, "chatMeta/" + uid), { unread: false }).catch(() => {});
   renderList();
   renderConv();
   if (window.matchMedia("(min-width:800px)").matches) g("replyInput").focus();
+}
+// tandai pesan pembeli sebagai sudah dibaca admin
+function markReadAdmin(){
+  if (!isAdmin || !active || !fbReady || document.hidden) return;
+  const ts = msgs.filter(m => m.from === "buyer" && typeof m.ts === "number").map(m => m.ts);
+  const newest = ts.length ? Math.max(...ts) : 0;
+  if (newest > lastMarkedA){
+    lastMarkedA = newest;
+    set(ref(db, "readState/" + active.uid + "/admin"), serverTimestamp()).catch(() => {});
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) markReadAdmin(); });
+
+// kirim balasan (teks atau foto) dengan penanda 🕓 → ✓
+async function sendAdmin(payload, preview){
+  const uid = active.uid;
+  const r = push(ref(db, "messages/" + uid));
+  pending.add(r.key);
+  try {
+    await set(r, { from: "admin", ...payload, ts: serverTimestamp() });
+    await update(ref(db, "chatMeta/" + uid), { last: "Vince: " + String(preview).slice(0, 90), ts: serverTimestamp(), unread: false });
+  } finally {
+    pending.delete(r.key);
+    if (active && active.uid === uid) renderConv();
+  }
 }
 g("quick").innerHTML = QUICK_REPLIES.map((q, i) =>
   `<button type="button" class="q-chip" data-i="${i}" title="${esc(q.text)}">${esc(q.label)}</button>`
@@ -448,13 +542,12 @@ g("replyForm").addEventListener("submit", async e => {
   const text = inp.value.trim();
   if (!text) return;
   btn.disabled = true;
+  inp.value = "";
   try {
-    const uid = active.uid;
-    await set(push(ref(db, "messages/" + uid)), { from: "admin", text, ts: serverTimestamp() });
-    await update(ref(db, "chatMeta/" + uid), { last: "Vince: " + text.slice(0, 90), ts: serverTimestamp(), unread: false });
-    inp.value = "";
+    await sendAdmin({ text }, text);
   } catch (err){
     console.error(err);
+    inp.value = text;
     setStatus("Gagal mengirim balasan.");
   } finally {
     btn.disabled = false;
@@ -503,10 +596,8 @@ g("replyFile").addEventListener("change", async e => {
   const btn = g("replyAttach");
   btn.disabled = true;
   try {
-    const uid = active.uid;
     const img = await compressImage(f);
-    await set(push(ref(db, "messages/" + uid)), { from: "admin", img, ts: serverTimestamp() });
-    await update(ref(db, "chatMeta/" + uid), { last: "Vince: 📷 Foto", ts: serverTimestamp(), unread: false });
+    await sendAdmin({ img }, "📷 Foto");
   } catch (err){
     console.error(err);
     setStatus(err && err.message === "Foto terlalu besar" ? "Foto terlalu besar, coba foto lain." : "Foto gagal dikirim.");
