@@ -76,6 +76,7 @@ body{background:var(--black);color:var(--white);font-family:var(--font-body);ove
 .conv{display:flex;flex-direction:column;min-height:0;min-width:0}
 .conv-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);min-height:62px}
 .conv-name{flex:1;min-width:0;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv-sub{font-family:var(--font-mono);font-size:10.5px;color:var(--grey);font-weight:400;margin-top:2px}
 .msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;min-height:0}
 .msg{display:flex;flex-direction:column;max-width:78%}
 .msg.me{align-self:flex-end;align-items:flex-end}
@@ -89,7 +90,51 @@ body{background:var(--black);color:var(--white);font-family:var(--font-body);ove
 .reply input::placeholder{color:#555}
 .reply button{background:var(--red);border:none;color:#fff;font-family:var(--font-mono);font-weight:700;font-size:13px;letter-spacing:.08em;padding:0 22px;cursor:pointer}
 .reply button:disabled{background:#1c1c1c;color:#666}
-.conv.none .conv-head,.conv.none .reply{display:none}
+.reply .attach{background:var(--black);border-right:1px solid var(--line);color:var(--white);font-size:18px;letter-spacing:0;padding:0 16px}
+.reply .attach:disabled{opacity:.4}
+.bubble.has-img{padding:4px}
+.bubble .cap{padding:6px 8px 4px}
+.pic{display:block;max-width:100%;max-height:240px;cursor:zoom-in}
+.lightbox{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.94);display:none;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+.lightbox.open{display:flex}
+.lightbox img{max-width:100%;max-height:100%}
+
+.quick{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;border-top:1px solid var(--line);scrollbar-width:none}
+.quick::-webkit-scrollbar{display:none}
+.q-chip{
+  flex:0 0 auto;max-width:78vw;background:var(--panel);border:1px solid var(--line);color:var(--white);
+  font-family:var(--font-body);font-size:13px;padding:10px 13px;cursor:pointer;border-radius:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .15s ease;
+}
+.q-chip::before{content:"⚡ ";color:var(--red)}
+.q-chip:hover{border-color:var(--red)}
+.q-chip:active{background:var(--red);border-color:var(--red)}
+.tools{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--line);scrollbar-width:none}
+.tools::-webkit-scrollbar{display:none}
+.t-btn{
+  flex:0 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--grey);
+  font-family:var(--font-mono);font-size:12px;padding:10px 13px;cursor:pointer;border-radius:0;white-space:nowrap;
+}
+.t-btn:hover{color:var(--white);border-color:var(--white)}
+.t-btn.on-flag{background:var(--red);border-color:var(--red);color:#fff}
+.t-btn.on-unpaid{border-color:var(--red);color:var(--red)}
+.t-btn.on-paid{background:#fff;border-color:#fff;color:#000;font-weight:700}
+.t-btn.danger:hover{border-color:var(--red);color:var(--red)}
+.filters{
+  display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--line);
+  scrollbar-width:none;position:sticky;top:0;background:var(--black);z-index:2;
+}
+.filters::-webkit-scrollbar{display:none}
+.f-chip{
+  flex:0 0 auto;background:transparent;border:1px solid var(--line);color:var(--grey);
+  font-family:var(--font-mono);font-size:11px;padding:8px 11px;cursor:pointer;border-radius:0;white-space:nowrap;
+}
+.f-chip.active{background:var(--red);border-color:var(--red);color:#fff}
+.tag{font-family:var(--font-mono);font-size:9.5px;font-weight:700;letter-spacing:.05em;padding:2px 6px;margin-left:6px;vertical-align:middle;white-space:nowrap}
+.tag.paid{background:#fff;color:#000}
+.tag.unpaid{border:1px solid var(--red);color:var(--red)}
+.flag{color:var(--red);margin-right:5px}
+.conv.none .conv-head,.conv.none .reply,.conv.none .quick,.conv.none .tools{display:none}
 .conv.none .msgs{justify-content:center}
 #back{display:none}
 
@@ -127,20 +172,28 @@ body{background:var(--black);color:var(--white);font-family:var(--font-body);ove
 
 <!-- INBOX -->
 <section class="inbox" id="inbox" hidden>
-  <aside class="list" id="list"></aside>
+  <aside class="list" id="list">
+    <div class="filters" id="filters"></div>
+    <div id="rows"></div>
+  </aside>
   <div class="conv none" id="conv">
     <div class="conv-head">
       <button class="tbtn" id="back" aria-label="Kembali">←</button>
       <div class="conv-name" id="convName"></div>
-      <button class="tbtn" id="del">Hapus</button>
     </div>
+    <div class="tools" id="tools"></div>
     <div class="msgs" id="msgs"><div class="msgs-empty">Pilih percakapan di daftar sebelah kiri.</div></div>
+    <div class="quick" id="quick"></div>
     <form class="reply" id="replyForm" autocomplete="off">
+      <button type="button" class="attach" id="replyAttach" aria-label="Kirim foto">📷</button>
+      <input type="file" id="replyFile" accept="image/*" hidden>
       <input id="replyInput" type="text" maxlength="500" placeholder="Balas pembeli…">
       <button type="submit" id="replyBtn">KIRIM</button>
     </form>
   </div>
 </section>
+
+<div class="lightbox" id="lightbox"><img id="lightImg" alt=""></div>
 
 <script type="module">
 const firebaseConfig = {
@@ -156,6 +209,19 @@ const firebaseConfig = {
 
 const ADMIN_USERNAME = "adminvince";               // tidak peduli huruf besar/kecil
 const ADMIN_EMAIL    = "vincebloxstore@gmail.com"; // akun ini dibuat di Firebase Console
+
+/* ============================================================
+   ★ BALASAN CEPAT — edit / tambah / hapus di sini ★
+   label : tulisan di tombol (singkat)
+   text  : isi pesan yang dikirim ke pembeli
+   ============================================================ */
+const QUICK_REPLIES = [
+  { label: "Mohon tunggu",   text: "Mohon tunggu sebentar ya kak 🙏" },
+  { label: "Pembayaran selesai", text: "Pembayaran selesai, untuk proses joki hubungi nomor 087720390556" },
+  { label: "Halo",           text: "Halo kak, ada yang bisa dibantu?" },
+  { label: "Kirim bill",     text: "Silakan kirim bill pesanannya dulu ya kak" },
+  { label: "Terima kasih",   text: "Terima kasih kak, ditunggu orderan selanjutnya 🙏" },
+];
 
 // Fungsi Firebase diisi lewat import dinamis di akhir script
 let initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut;
@@ -178,10 +244,55 @@ function setStatus(msg){
 }
 
 let isAdmin = false, chats = [], active = null, msgs = [];
-let unsubList = null, unsubMsgs = null;
+let labels = {}, filter = "all", labelErr = "";
+let unsubList = null, unsubMsgs = null, unsubLabels = null;
 
 function stopMsgs(){ if (unsubMsgs){ unsubMsgs(); unsubMsgs = null; } }
-function stopAll(){ stopMsgs(); if (unsubList){ unsubList(); unsubList = null; } }
+function stopAll(){
+  stopMsgs();
+  if (unsubList){ unsubList(); unsubList = null; }
+  if (unsubLabels){ unsubLabels(); unsubLabels = null; }
+}
+
+/* ---------- foto: dikecilkan di browser lalu disimpan di database ---------- */
+function loadImage(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload  = () => { URL.revokeObjectURL(url); res(im); };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Foto tidak bisa dibaca")); };
+    im.src = url;
+  });
+}
+async function compressImage(file){
+  if (!file.type || !file.type.startsWith("image/")) throw new Error("Bukan file gambar");
+  const im = await loadImage(file);
+  let side = 900, q = 0.7;
+  for (let i = 0; i < 6; i++){
+    const sc = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight));
+    const w = Math.max(1, Math.round(im.naturalWidth * sc)), h = Math.max(1, Math.round(im.naturalHeight * sc));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(im, 0, 0, w, h);
+    const out = c.toDataURL("image/jpeg", q);
+    if (out.length <= 230000) return out;
+    side = Math.round(side * 0.8); q = Math.max(0.45, q - 0.08);
+  }
+  throw new Error("Foto terlalu besar");
+}
+function bubbleHTML(m){
+  const isImg = typeof m.img === "string" && m.img.startsWith("data:image/");
+  const inner = (isImg ? `<img class="pic" src="${esc(m.img)}" alt="foto">` : "")
+              + (m.text ? `<div class="${isImg ? "cap" : ""}">${esc(m.text)}</div>` : "");
+  return `<div class="bubble ${isImg ? "has-img" : ""}">${inner}</div>`;
+}
+document.addEventListener("click", e => {
+  const lb = g("lightbox");
+  const p = e.target.closest(".pic");
+  if (p){ g("lightImg").src = p.src; lb.classList.add("open"); }
+  else if (e.target.closest("#lightbox")){ lb.classList.remove("open"); g("lightImg").removeAttribute("src"); }
+});
 
 /* ---------- tampilan ---------- */
 function showApp(on){
@@ -189,22 +300,56 @@ function showApp(on){
   g("inbox").hidden = !on;
   g("logout").hidden = !on;
 }
+const FILTERS = [
+  ["all","Semua"], ["unread","Belum dibaca"], ["flag","⚑ Ditandai"], ["unpaid","Belum bayar"], ["paid","Sudah bayar"]
+];
+function passes(c){
+  const L = labels[c.uid] || {};
+  switch (filter){
+    case "unread": return !!c.unread;
+    case "flag":   return !!L.flag;
+    case "unpaid": return L.pay === "unpaid";
+    case "paid":   return L.pay === "paid";
+    default:       return true;
+  }
+}
 function renderList(){
-  const box = g("list");
+  g("filters").innerHTML = FILTERS.map(([k, t]) =>
+    `<button type="button" class="f-chip ${filter === k ? "active" : ""}" data-f="${k}">${t}</button>`).join("");
+  const box = g("rows");
   if (!chats.length){
     box.innerHTML = `<div class="list-empty">Belum ada pesan masuk.</div>`;
     return;
   }
-  box.innerHTML = chats.map(c => `
+  const shown = chats.filter(passes);
+  if (!shown.length){
+    box.innerHTML = `<div class="list-empty">Tidak ada chat di filter ini.</div>`;
+    return;
+  }
+  box.innerHTML = shown.map(c => {
+    const L = labels[c.uid] || {};
+    return `
     <button class="row ${c.unread ? "unread" : ""} ${active && active.uid === c.uid ? "active" : ""}"
             data-uid="${esc(c.uid)}" data-name="${esc(c.name || "Pembeli")}">
       <div class="r-main">
-        <div class="r-name">${esc(c.name || "Pembeli")}</div>
+        <div class="r-name">${L.flag ? `<span class="flag">⚑</span>` : ""}${esc(c.name || "Pembeli")}${
+          L.pay === "paid" ? `<span class="tag paid">SUDAH BAYAR</span>` :
+          L.pay === "unpaid" ? `<span class="tag unpaid">BELUM BAYAR</span>` : ""}</div>
         <div class="r-last">${esc(c.last || "")}</div>
       </div>
       ${c.unread ? `<span class="r-badge">BARU</span>` : ""}
       <span class="r-time">${fmtTime(c.ts)}</span>
-    </button>`).join("");
+    </button>`;
+  }).join("");
+}
+function renderTools(){
+  if (!active) return;
+  const L = labels[active.uid] || {};
+  g("tools").innerHTML = `
+    <button type="button" class="t-btn ${L.flag ? "on-flag" : ""}" data-act="flag">⚑ ${L.flag ? "Ditandai" : "Tandai"}</button>
+    <button type="button" class="t-btn ${L.pay === "unpaid" ? "on-unpaid" : ""}" data-act="unpaid">⏳ Belum bayar</button>
+    <button type="button" class="t-btn ${L.pay === "paid" ? "on-paid" : ""}" data-act="paid">✓ Pembayaran selesai</button>
+    <button type="button" class="t-btn danger" data-act="del">🗑 Hapus chat</button>`;
 }
 function renderConv(){
   g("inbox").classList.toggle("has-chat", !!active);
@@ -215,11 +360,12 @@ function renderConv(){
     return;
   }
   g("convName").textContent = active.name;
+  renderTools();
   const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   box.innerHTML = msgs.length
     ? msgs.map(m => `
         <div class="msg ${m.from === "admin" ? "me" : "them"}">
-          <div class="bubble">${esc(m.text)}</div>
+          ${bubbleHTML(m)}
           <div class="mt">${fmtTime(m.ts)}</div>
         </div>`).join("")
     : `<div class="msgs-empty">Belum ada pesan.</div>`;
@@ -240,13 +386,27 @@ function startList(){
     chats = arr;
     updateTitle();
     renderList();
-    setStatus("");
+    setStatus(labelErr);
   }, err => {
     console.error(err);
     setStatus("Inbox gagal dimuat — cek Rules di Realtime Database.");
   });
+  unsubLabels = onValue(ref(db, "chatLabels"), snap => {
+    const m = {};
+    snap.forEach(c => { m[c.key] = c.val(); });
+    labels = m;
+    labelErr = "";
+    renderList();
+    if (active) renderTools();
+  }, err => {
+    console.error(err);
+    labelErr = "Label belum bisa dipakai — perbarui Rules database (tambah bagian chatLabels).";
+    setStatus(labelErr);
+  });
 }
 g("list").addEventListener("click", e => {
+  const f = e.target.closest(".f-chip");
+  if (f){ filter = f.dataset.f; renderList(); return; }
   const row = e.target.closest(".row");
   if (row) openConv(row.dataset.uid, row.dataset.name);
 });
@@ -255,7 +415,7 @@ function openConv(uid, name){
   msgs = [];
   g("msgs").dataset.init = "";
   stopMsgs();
-  unsubMsgs = onValue(query(ref(db, "messages/" + uid), limitToLast(200)), snap => {
+  unsubMsgs = onValue(query(ref(db, "messages/" + uid), limitToLast(60)), snap => {
     const arr = []; snap.forEach(c => { arr.push(c.val()); });
     msgs = arr;
     if (active && active.uid === uid) renderConv();
@@ -265,6 +425,16 @@ function openConv(uid, name){
   renderConv();
   if (window.matchMedia("(min-width:800px)").matches) g("replyInput").focus();
 }
+g("quick").innerHTML = QUICK_REPLIES.map((q, i) =>
+  `<button type="button" class="q-chip" data-i="${i}" title="${esc(q.text)}">${esc(q.label)}</button>`
+).join("");
+g("quick").addEventListener("click", e => {
+  const b = e.target.closest(".q-chip");
+  if (!b || !active) return;
+  const inp = g("replyInput");
+  inp.value = QUICK_REPLIES[Number(b.dataset.i)].text;   // masuk ke kolom balasan, masih bisa diedit
+  inp.focus();
+});
 g("back").addEventListener("click", () => {
   stopMsgs(); active = null; msgs = [];
   renderList(); renderConv();
@@ -291,7 +461,15 @@ g("replyForm").addEventListener("submit", async e => {
     inp.focus();
   }
 });
-g("del").addEventListener("click", async () => {
+async function setLabel(uid, obj){
+  try {
+    await update(ref(db, "chatLabels/" + uid), obj);
+  } catch (err){
+    console.error(err);
+    setStatus("Label gagal disimpan — pastikan Rules database sudah diperbarui.");
+  }
+}
+async function deleteChat(){
   if (!fbReady || !isAdmin || !active) return;
   if (!confirm("Hapus seluruh percakapan dengan " + active.name + "? Tidak bisa dibatalkan.")) return;
   const uid = active.uid;
@@ -300,11 +478,41 @@ g("del").addEventListener("click", async () => {
     active = null; msgs = [];
     await remove(ref(db, "messages/" + uid));
     await remove(ref(db, "chatMeta/" + uid));
+    remove(ref(db, "chatLabels/" + uid)).catch(() => {});
   } catch (err){
     console.error(err);
     setStatus("Gagal menghapus percakapan.");
   }
+  renderList();
   renderConv();
+}
+g("tools").addEventListener("click", e => {
+  const b = e.target.closest(".t-btn");
+  if (!b || !fbReady || !isAdmin || !active) return;
+  const uid = active.uid, L = labels[uid] || {}, act = b.dataset.act;
+  if (act === "flag") setLabel(uid, { flag: L.flag ? null : true });
+  else if (act === "unpaid" || act === "paid") setLabel(uid, { pay: L.pay === act ? null : act });  // ketuk lagi = hapus label
+  else if (act === "del") deleteChat();
+});
+
+g("replyAttach").addEventListener("click", () => g("replyFile").click());
+g("replyFile").addEventListener("change", async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!f || !fbReady || !isAdmin || !active) return;
+  const btn = g("replyAttach");
+  btn.disabled = true;
+  try {
+    const uid = active.uid;
+    const img = await compressImage(f);
+    await set(push(ref(db, "messages/" + uid)), { from: "admin", img, ts: serverTimestamp() });
+    await update(ref(db, "chatMeta/" + uid), { last: "Vince: 📷 Foto", ts: serverTimestamp(), unread: false });
+  } catch (err){
+    console.error(err);
+    setStatus(err && err.message === "Foto terlalu besar" ? "Foto terlalu besar, coba foto lain." : "Foto gagal dikirim.");
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 /* ---------- login / logout ---------- */
@@ -340,7 +548,7 @@ function startAuthWatch(){
   onAuthStateChanged(auth, u => {
     isAdmin = !!u && !u.isAnonymous && u.email === ADMIN_EMAIL;
     stopAll();
-    active = null; msgs = []; chats = [];
+    active = null; msgs = []; chats = []; labels = {}; labelErr = "";
     updateTitle();
     showApp(isAdmin);
     if (isAdmin){ renderList(); renderConv(); startList(); }
