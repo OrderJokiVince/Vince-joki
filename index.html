@@ -210,7 +210,7 @@ h1.brand .stroke{
 
 /* ---------- TOAST ---------- */
 .toast{
-  position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);z-index:300;
+  position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);z-index:400;
   background:var(--white);color:#000;font-family:var(--font-mono);font-size:12.5px;font-weight:700;
   padding:11px 18px;opacity:0;pointer-events:none;transition:all .3s cubic-bezier(.2,.9,.3,1);
   white-space:nowrap;
@@ -221,6 +221,8 @@ h1.brand .stroke{
 footer{border-top:1px dashed #333;padding:26px 20px 130px;color:var(--grey);font-size:12px;line-height:1.8}
 footer b{color:var(--white)}
 footer .fnote{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;margin-top:14px;color:#555}
+footer .admin-link{color:#3a3a3a;text-decoration:none;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;display:inline-block;margin-top:10px;padding:6px 0}
+footer .admin-link:hover{color:var(--red)}
 
 .empty-state{padding:70px 30px;text-align:center;color:#555;font-family:var(--font-mono);font-size:13px;line-height:1.7}
 
@@ -237,10 +239,96 @@ footer .fnote{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em
 .review-empty{padding:34px 10px;text-align:center;color:var(--grey);font-size:13px;line-height:1.7}
 .btn-bill.off{background:#1c1c1c;color:#666;cursor:not-allowed}
 
+/* ============================================================
+   CHAT (tanpa login untuk pembeli)
+   ============================================================ */
+.chat-fab{
+  position:fixed;right:14px;bottom:82px;z-index:150;
+  background:var(--white);color:#000;border:none;cursor:pointer;
+  font-family:var(--font-mono);font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+  padding:0 16px;height:48px;display:flex;align-items:center;gap:8px;
+  box-shadow:0 0 0 1px #000, 4px 4px 0 var(--red);
+  transition:transform .18s ease;
+}
+.chat-fab:active{transform:scale(.95)}
+.chat-fab.admin{background:var(--red);color:#fff;box-shadow:0 0 0 1px #000, 4px 4px 0 #fff}
+.fab-dot{
+  position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;padding:0 5px;
+  background:var(--red);color:#fff;font-size:11px;line-height:20px;text-align:center;border:2px solid var(--black);display:none;
+}
+.chat-fab.admin .fab-dot{background:#fff;color:var(--red)}
+.fab-dot.show{display:block}
+
+.chat-panel{
+  position:fixed;right:0;bottom:0;z-index:250;
+  width:100%;max-width:420px;height:min(80vh,660px);
+  background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--red);
+  display:flex;flex-direction:column;
+  transform:translateY(110%);transition:transform .32s cubic-bezier(.2,.9,.3,1);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.chat-panel.open{transform:translateY(0)}
+.chat-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.chat-title{font-family:var(--font-display);font-size:19px;text-transform:uppercase;letter-spacing:.02em}
+.chat-sub{font-family:var(--font-mono);font-size:10.5px;color:var(--grey);margin-top:3px;letter-spacing:.06em}
+.chat-head-btns{display:flex;gap:6px;flex:0 0 auto}
+.chat-hbtn{background:none;border:1px solid var(--line);color:var(--grey);height:38px;min-width:38px;padding:0 10px;font-family:var(--font-mono);font-size:12px;cursor:pointer}
+.chat-hbtn:hover{border-color:var(--red);color:var(--white)}
+
+.chat-view{display:none;flex:1;min-height:0;flex-direction:column}
+.chat-view.on{display:flex}
+.chat-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.chat-empty{margin:auto;text-align:center;color:#555;font-family:var(--font-mono);font-size:12px;line-height:1.7;padding:20px}
+.msg{display:flex;flex-direction:column;max-width:82%}
+.msg.me{align-self:flex-end;align-items:flex-end}
+.msg.them{align-self:flex-start;align-items:flex-start}
+.bubble{padding:10px 13px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.msg.me .bubble{background:var(--red);color:#fff}
+.msg.them .bubble{background:#fff;color:#000}
+.mt{font-family:var(--font-mono);font-size:10px;color:#666;margin-top:4px}
+
+.chat-form{display:flex;border-top:1px solid var(--line)}
+.chat-form input{
+  flex:1;min-width:0;background:var(--black);border:none;color:var(--white);
+  font-family:var(--font-body);font-size:15px;padding:16px;outline:none;border-radius:0;
+}
+.chat-form input::placeholder{color:#555}
+.chat-form button{background:var(--red);border:none;color:#fff;font-family:var(--font-mono);font-weight:700;font-size:13px;letter-spacing:.08em;padding:0 20px;cursor:pointer}
+.chat-form button:disabled{background:#1c1c1c;color:#666}
+
+.name-box{padding:28px 20px;display:flex;flex-direction:column;gap:14px;justify-content:center;flex:1}
+.name-box p{font-size:13.5px;color:var(--grey);line-height:1.6}
+.name-box p b{color:var(--white)}
+.field{
+  width:100%;background:var(--black);border:1px solid var(--line);color:var(--white);
+  font-family:var(--font-mono);font-size:14px;padding:14px;outline:none;border-radius:0;
+}
+.field:focus{border-color:var(--red)}
+.field::placeholder{color:#555}
+.form-err{color:var(--red);font-family:var(--font-mono);font-size:12px;min-height:16px}
+
+.admin-list{flex:1;overflow-y:auto}
+.admin-row{
+  display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line-soft);
+  color:var(--white);padding:15px 16px;cursor:pointer;font-family:var(--font-body);
+}
+.admin-row:hover{background:#0a0a0a}
+.admin-row.unread{box-shadow:inset 3px 0 0 var(--red);background:#12060a}
+.ar-main{flex:1;min-width:0}
+.ar-name{font-weight:700;font-size:14.5px}
+.ar-last{font-size:12.5px;color:var(--grey);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ar-time{font-family:var(--font-mono);font-size:10.5px;color:#666;white-space:nowrap}
+.ar-badge{background:var(--red);color:#fff;font-family:var(--font-mono);font-size:10px;font-weight:700;padding:3px 6px}
+
+.login-panel{max-width:380px}
+.login-panel .bill-actions{margin-top:18px}
+.login-fields{display:flex;flex-direction:column;gap:10px}
+
 @media (min-width:641px){
   .bill-panel{border:1px solid var(--line);border-top:2px solid var(--red);margin-bottom:40px}
   .overlay{align-items:center}
   .cat-title{top:105px}
+  .chat-panel{right:16px;bottom:16px}
 }
 @media (prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
@@ -262,7 +350,7 @@ footer .fnote{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em
       <span class="badge">Bisa Parsial</span>
       <span class="badge">Harga Jelas</span>
     </div>
-    <p class="note-nego">Harga di atas <b>20k bisa nego</b> yaa (nego santai tapi masuk akal 😆) — pilih menu di bawah, total dihitung otomatis.</p>
+    <p class="note-nego">Harga di atas <b>20k bisa nego</b> yaa (nego santai tapi masuk akal 😆) — pilih menu di bawah, total dihitung otomatis. Mau tanya-tanya dulu? Pakai tombol <b>CHAT</b> (tanpa daftar).</p>
   </header>
 
   <!-- ================= MARQUEE ================= -->
@@ -343,6 +431,42 @@ footer .fnote{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em
   </div>
 </div>
 
+<!-- ================= CHAT ================= -->
+<button class="chat-fab" id="chatFab" aria-label="Buka chat">
+  <span>💬 Chat</span>
+  <span class="fab-dot" id="fabDot">1</span>
+</button>
+
+<div class="chat-panel" id="chatPanel" role="dialog" aria-label="Chat">
+  <div class="chat-head">
+    <div>
+      <div class="chat-title" id="chatTitle">Chat Vince</div>
+      <div class="chat-sub" id="chatSub">Tanpa daftar · balasan menyusul</div>
+    </div>
+    <div class="chat-head-btns">
+      <button class="chat-hbtn" id="chatClose" aria-label="Tutup">✕</button>
+    </div>
+  </div>
+
+  <!-- Pembeli: isi nama panggilan -->
+  <div class="chat-view" id="vName">
+    <form class="name-box" id="nameForm">
+      <p>Halo! Chat langsung ke <b>Vince</b> — <b>tanpa daftar, tanpa password</b>. Cukup isi nama panggilan.</p>
+      <input class="field" id="nameInput" type="text" maxlength="20" placeholder="Nama panggilan (mis: Rafi)" autocomplete="nickname">
+      <button class="btn btn-red" type="submit">Mulai Chat</button>
+    </form>
+  </div>
+
+  <!-- Pembeli: ruang chat -->
+  <div class="chat-view" id="vBuyer">
+    <div class="chat-msgs" id="buyerMsgs"></div>
+    <form class="chat-form" id="buyerForm" autocomplete="off">
+      <input id="buyerInput" type="text" maxlength="500" placeholder="Tulis pesan…">
+      <button type="submit" id="buyerSend">KIRIM</button>
+    </form>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -351,9 +475,9 @@ footer .fnote{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em
    ------------------------------------------------------------
    WA_NUMBER : nomor WhatsApp Vince, format internasional TANPA
                tanda + dan tanpa spasi. Contoh: 0812-3456-7890
-               menjadi "6287720390556".
+               menjadi "6281234567890".
    ============================================================ */
-const WA_NUMBER = "6287720390556"; // <<<<<< GANTI NOMOR WA VINCE DI SINI
+const WA_NUMBER = "6281234567890"; // <<<<<< GANTI NOMOR WA VINCE DI SINI
 const STORE_NAME = "VINCE BLOXSTORE";
 
 /* ============================================================
@@ -416,7 +540,7 @@ const MENU = [
   { cat: "Material", items: [
     { name:"Dark Fragment", desc:"Material Dark Fragment", price:17000 },
     { name:"Vampire Fang (10x)", desc:"10 Vampire Fang", price:12000 },
-    { name:"Terror Eye", desc:"Material Terror Eye", price:11000 },
+    { name:"Demonic Wisp (10x)", desc:"10 Demonic Wisp", price:12000 },
     { name:"Ectoplasm (250x)", desc:"250 Ectoplasm", price:12000 },
     { name:"Bones (500x)", desc:"500 Bones", price:12000 },
     { name:"Mirror Fractal", desc:"Material Mirror Fractal", price:23000 },
@@ -708,7 +832,7 @@ function showBill(){
   $("#btnWA").href = "https://wa.me/" + WA_NUMBER + "?text=" + encodeURIComponent(waMsg);
   $("#reviewView").style.display = "none";
   $("#billView").style.display = "";
-  document.querySelector(".bill-panel").scrollTop = 0;
+  document.querySelector("#overlay .bill-panel").scrollTop = 0;
 }
 function backToReview(){
   $("#billView").style.display = "none";
@@ -772,7 +896,185 @@ renderCats();
 renderMenu();
 updateCartBar();
 </script>
+
+<!-- ============================================================
+     CHAT PEMBELI (Firebase) — login anonim otomatis, tanpa form.
+     Halaman admin ada di file terpisah: admin.html
+     ============================================================ -->
+<script type="module">
+const firebaseConfig = {
+  apiKey: "AIzaSyD_zGB5DTVXnR93aKr4mVaIQEQNakufDmE",
+  authDomain: "joki-vince.firebaseapp.com",
+  databaseURL: "https://joki-vince-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "joki-vince",
+  storageBucket: "joki-vince.firebasestorage.app",
+  messagingSenderId: "624359199782",
+  appId: "1:624359199782:web:dd547f8bbf21a553d002e7",
+  measurementId: "G-83QCY1JJEE"
+};
+
+// Fungsi Firebase diisi lewat import dinamis di akhir script,
+// supaya tombol chat tetap hidup walau Firebase gagal dimuat.
+let initializeApp, getAuth, onAuthStateChanged, signInAnonymously;
+let getDatabase, ref, push, set, update, onValue, query, limitToLast, serverTimestamp;
+let fbReady = false, fbError = null, app, auth, db;
+
+const g   = id => document.getElementById(id);
+const say = m => (window.toast ? window.toast(m) : alert(m));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmtTime(ts){
+  if (!ts) return "";
+  const d = new Date(ts);
+  const t = d.toLocaleTimeString("id-ID", {hour:"2-digit", minute:"2-digit"});
+  return d.toDateString() === new Date().toDateString()
+    ? t : d.toLocaleDateString("id-ID", {day:"2-digit", month:"short"}) + " " + t;
+}
+function needFb(){
+  if (!fbReady){ say("Chat belum tersambung ke server — muat ulang halaman"); return true; }
+  return false;
+}
+
+/* ---------- state ---------- */
+let user = null, panelOpen = false;
+let buyerName = localStorage.getItem("vbs_name") || "";
+let unsubMsgs = null, buyerMsgs = [];
+const seenKey = "vbs_seen_admin_msgs";
+
+function setDot(n){
+  const d = g("fabDot");
+  d.textContent = n > 9 ? "9+" : n;
+  d.classList.toggle("show", n > 0);
+}
+function stopMsgs(){ if (unsubMsgs){ unsubMsgs(); unsubMsgs = null; } }
+function showView(id){ ["vName","vBuyer"].forEach(v => g(v).classList.toggle("on", v === id)); }
+
+/* ---------- render ---------- */
+function msgHTML(list){
+  if (!list.length) return `<div class="chat-empty">Belum ada pesan.<br>Tulis pesan pertamamu 👇</div>`;
+  return list.map(m => `
+    <div class="msg ${m.from === "buyer" ? "me" : "them"}">
+      <div class="bubble">${esc(m.text)}</div>
+      <div class="mt">${fmtTime(m.ts)}</div>
+    </div>`).join("");
+}
+function paint(box, html){
+  const el = g(box);
+  const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  el.innerHTML = html;
+  if (stick || !el.dataset.init){ el.scrollTop = el.scrollHeight; el.dataset.init = "1"; }
+}
+function renderPanel(){
+  g("chatTitle").textContent = "Chat Vince";
+  g("chatSub").textContent = "Tanpa daftar · balasan menyusul";
+  if (!buyerName) showView("vName");
+  else { showView("vBuyer"); paint("buyerMsgs", msgHTML(buyerMsgs)); }
+  if (!fbReady){
+    if (!fbError) g("chatSub").textContent = "Menyambungkan…";
+    else if (location.protocol === "file:") g("chatSub").textContent = "⚠ Buka lewat alamat https:// (GitHub Pages), bukan file lokal";
+    else g("chatSub").textContent = "⚠ " + String(fbError.code || fbError.message || fbError).slice(0, 90);
+  }
+}
+function replyCount(){ return buyerMsgs.filter(m => m.from === "admin").length; }
+function markSeen(){ localStorage.setItem(seenKey, String(replyCount())); setDot(0); }
+
+function openPanel(){
+  panelOpen = true;
+  g("chatPanel").classList.add("open");
+  markSeen();
+  renderPanel();
+}
+function closePanel(){
+  panelOpen = false;
+  g("chatPanel").classList.remove("open");
+}
+g("chatFab").addEventListener("click", () => panelOpen ? closePanel() : openPanel());
+g("chatClose").addEventListener("click", closePanel);
+
+/* ---------- chat pembeli ---------- */
+function startBuyerChat(){
+  if (!fbReady || !user || !buyerName) return;
+  stopMsgs();
+  const q = query(ref(db, "messages/" + user.uid), limitToLast(200));
+  unsubMsgs = onValue(q, snap => {
+    const arr = []; snap.forEach(c => { arr.push(c.val()); });
+    buyerMsgs = arr;
+    if (panelOpen){ markSeen(); renderPanel(); }
+    else setDot(Math.max(0, replyCount() - Number(localStorage.getItem(seenKey) || 0)));
+  }, err => console.error("chat:", err));
+}
+async function ensureAnon(){
+  if (!user){ await signInAnonymously(auth); }
+  user = auth.currentUser;
+}
+
+g("nameForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (needFb()) return;
+  const n = g("nameInput").value.trim().slice(0, 20);
+  if (!n){ say("Isi nama panggilan dulu ya"); return; }
+  try { await ensureAnon(); }
+  catch (err){ console.error(err); say("Chat belum aktif — coba lagi nanti"); return; }
+  buyerName = n;
+  localStorage.setItem("vbs_name", n);
+  startBuyerChat();
+  renderPanel();
+  setTimeout(() => g("buyerInput").focus(), 50);
+});
+
+g("buyerForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (needFb()) return;
+  const inp = g("buyerInput"), btn = g("buyerSend");
+  const text = inp.value.trim();
+  if (!text) return;
+  btn.disabled = true;
+  try {
+    await ensureAnon();
+    if (!unsubMsgs) startBuyerChat();
+    const uid = user.uid;
+    await set(push(ref(db, "messages/" + uid)), { from: "buyer", text, ts: serverTimestamp() });
+    await update(ref(db, "chatMeta/" + uid), { name: buyerName, last: text.slice(0, 100), ts: serverTimestamp(), unread: true });
+    inp.value = "";
+  } catch (err){
+    console.error(err);
+    say("Gagal mengirim — cek koneksi");
+  } finally {
+    btn.disabled = false;
+    inp.focus();
+  }
+});
+
+/* ---------- status login (anonim otomatis) ---------- */
+function startAuthWatch(){
+  onAuthStateChanged(auth, u => {
+    user = (u && u.isAnonymous) ? u : null;   // sesi admin di browser yang sama diabaikan
+    stopMsgs(); buyerMsgs = []; setDot(0);
+    if (user && buyerName) startBuyerChat();
+    if (panelOpen) renderPanel();
+  });
+}
+
+/* ---------- sambungkan ke Firebase ---------- */
+try {
+  const B = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const [A1, A2, A3] = await Promise.all([
+    import(B + "firebase-app.js"),
+    import(B + "firebase-auth.js"),
+    import(B + "firebase-database.js")
+  ]);
+  ({ initializeApp } = A1);
+  ({ getAuth, onAuthStateChanged, signInAnonymously } = A2);
+  ({ getDatabase, ref, push, set, update, onValue, query, limitToLast, serverTimestamp } = A3);
+  app  = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db   = getDatabase(app);
+  fbReady = true;
+  startAuthWatch();
+} catch (err){
+  fbError = err;
+  console.error("Firebase gagal dimuat:", err);
+}
+if (panelOpen) renderPanel();
+</script>
 </body>
 </html>
-
-
