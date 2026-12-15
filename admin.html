@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#050505">
+<title>Admin — Vince BloxStore</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23e30613'/><text x='50' y='68' font-size='60' text-anchor='middle' fill='white' font-family='Arial Black'>V</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --black:#050505; --panel:#0d0d0d; --line:#242424; --line-soft:#1a1a1a;
+  --red:#e30613; --red-deep:#8f0410; --white:#fff; --grey:#8f8f8f;
+  --font-display:'Anton','Arial Black',sans-serif;
+  --font-body:'Space Grotesk',-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono','Courier New',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--black);color:var(--white);font-family:var(--font-body);overscroll-behavior-y:none}
+::selection{background:var(--red);color:#fff}
+
+.top{
+  height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:0 18px;border-bottom:1px solid var(--line);
+}
+.brand{font-family:var(--font-display);font-size:22px;text-transform:uppercase;letter-spacing:.02em}
+.brand span{color:var(--red);margin-left:6px}
+.tbtn{background:none;border:1px solid var(--line);color:var(--grey);height:38px;padding:0 14px;font-family:var(--font-mono);font-size:12px;cursor:pointer}
+.tbtn:hover{border-color:var(--red);color:var(--white)}
+
+.status{padding:10px 18px;font-family:var(--font-mono);font-size:12px;color:var(--red);border-bottom:1px solid var(--line)}
+
+/* ---------- LOGIN ---------- */
+.login-wrap{display:flex;justify-content:center;padding:48px 18px}
+.login-card{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--red);padding:26px 20px}
+.login-card h2{font-family:var(--font-display);font-size:24px;text-transform:uppercase;margin-bottom:6px}
+.login-card p{font-size:12.5px;color:var(--grey);margin-bottom:18px;line-height:1.5}
+.fields{display:flex;flex-direction:column;gap:10px}
+.field{
+  width:100%;background:var(--black);border:1px solid var(--line);color:var(--white);
+  font-family:var(--font-mono);font-size:14px;padding:14px;outline:none;border-radius:0;
+}
+.field:focus{border-color:var(--red)}
+.field::placeholder{color:#555}
+.form-err{color:var(--red);font-family:var(--font-mono);font-size:12px;min-height:16px}
+.btn{
+  width:100%;min-height:54px;margin-top:14px;background:var(--red);color:#fff;border:1px solid var(--red);cursor:pointer;
+  font-family:var(--font-body);font-weight:700;font-size:14.5px;letter-spacing:.06em;text-transform:uppercase;
+}
+.btn:hover{background:var(--red-deep)}
+.btn:disabled{background:#1c1c1c;border-color:#1c1c1c;color:#666;cursor:not-allowed}
+
+/* ---------- INBOX ---------- */
+.inbox{display:grid;grid-template-columns:330px 1fr;height:calc(100vh - 64px);height:calc(100dvh - 64px)}
+.list{border-right:1px solid var(--line);overflow-y:auto;min-height:0}
+.list-empty,.msgs-empty{padding:50px 24px;text-align:center;color:#555;font-family:var(--font-mono);font-size:12.5px;line-height:1.7}
+.row{
+  display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line-soft);
+  color:var(--white);padding:15px 16px;cursor:pointer;font-family:var(--font-body);
+}
+.row:hover{background:#0a0a0a}
+.row.active{background:#14080b}
+.row.unread{box-shadow:inset 3px 0 0 var(--red);background:#12060a}
+.r-main{flex:1;min-width:0}
+.r-name{font-weight:700;font-size:14.5px}
+.r-last{font-size:12.5px;color:var(--grey);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-time{font-family:var(--font-mono);font-size:10.5px;color:#666;white-space:nowrap}
+.r-badge{background:var(--red);color:#fff;font-family:var(--font-mono);font-size:10px;font-weight:700;padding:3px 6px}
+
+.conv{display:flex;flex-direction:column;min-height:0;min-width:0}
+.conv-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);min-height:62px}
+.conv-name{flex:1;min-width:0;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.msg{display:flex;flex-direction:column;max-width:78%}
+.msg.me{align-self:flex-end;align-items:flex-end}
+.msg.them{align-self:flex-start;align-items:flex-start}
+.bubble{padding:10px 13px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.msg.me .bubble{background:var(--red);color:#fff}
+.msg.them .bubble{background:#fff;color:#000}
+.mt{font-family:var(--font-mono);font-size:10px;color:#666;margin-top:4px}
+.reply{display:flex;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.reply input{flex:1;min-width:0;background:var(--black);border:none;color:var(--white);font-family:var(--font-body);font-size:15px;padding:17px 16px;outline:none;border-radius:0}
+.reply input::placeholder{color:#555}
+.reply button{background:var(--red);border:none;color:#fff;font-family:var(--font-mono);font-weight:700;font-size:13px;letter-spacing:.08em;padding:0 22px;cursor:pointer}
+.reply button:disabled{background:#1c1c1c;color:#666}
+.conv.none .conv-head,.conv.none .reply{display:none}
+.conv.none .msgs{justify-content:center}
+#back{display:none}
+
+@media (max-width:799px){
+  .inbox{grid-template-columns:1fr}
+  .inbox .conv{display:none}
+  .inbox.has-chat .list{display:none}
+  .inbox.has-chat .conv{display:flex}
+  #back{display:inline-block}
+  .msg{max-width:86%}
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand">Vince BloxStore<span>ADMIN</span></div>
+  <button class="tbtn" id="logout" hidden>Keluar</button>
+</div>
+<div class="status" id="status" hidden></div>
+
+<!-- LOGIN -->
+<section class="login-wrap" id="loginView">
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <h2>Login Admin</h2>
+    <p>Khusus pemilik toko. Pembeli tidak perlu login untuk chat.</p>
+    <div class="fields">
+      <input class="field" id="user" type="text" placeholder="Username" autocomplete="username" autocapitalize="off" spellcheck="false">
+      <input class="field" id="pass" type="password" placeholder="Password" autocomplete="current-password">
+      <div class="form-err" id="err"></div>
+    </div>
+    <button class="btn" id="submit" type="submit">Masuk</button>
+  </form>
+</section>
+
+<!-- INBOX -->
+<section class="inbox" id="inbox" hidden>
+  <aside class="list" id="list"></aside>
+  <div class="conv none" id="conv">
+    <div class="conv-head">
+      <button class="tbtn" id="back" aria-label="Kembali">←</button>
+      <div class="conv-name" id="convName"></div>
+      <button class="tbtn" id="del">Hapus</button>
+    </div>
+    <div class="msgs" id="msgs"><div class="msgs-empty">Pilih percakapan di daftar sebelah kiri.</div></div>
+    <form class="reply" id="replyForm" autocomplete="off">
+      <input id="replyInput" type="text" maxlength="500" placeholder="Balas pembeli…">
+      <button type="submit" id="replyBtn">KIRIM</button>
+    </form>
+  </div>
+</section>
+
+<script type="module">
+const firebaseConfig = {
+  apiKey: "AIzaSyD_zGB5DTVXnR93aKr4mVaIQEQNakufDmE",
+  authDomain: "joki-vince.firebaseapp.com",
+  databaseURL: "https://joki-vince-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "joki-vince",
+  storageBucket: "joki-vince.firebasestorage.app",
+  messagingSenderId: "624359199782",
+  appId: "1:624359199782:web:dd547f8bbf21a553d002e7",
+  measurementId: "G-83QCY1JJEE"
+};
+
+const ADMIN_USERNAME = "adminvince";               // tidak peduli huruf besar/kecil
+const ADMIN_EMAIL    = "vincebloxstore@gmail.com"; // akun ini dibuat di Firebase Console
+
+// Fungsi Firebase diisi lewat import dinamis di akhir script
+let initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut;
+let getDatabase, ref, push, set, update, remove, onValue, query, limitToLast, serverTimestamp;
+let fbReady = false, fbError = null, app, auth, db;
+
+const g = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmtTime(ts){
+  if (!ts) return "";
+  const d = new Date(ts);
+  const t = d.toLocaleTimeString("id-ID", {hour:"2-digit", minute:"2-digit"});
+  return d.toDateString() === new Date().toDateString()
+    ? t : d.toLocaleDateString("id-ID", {day:"2-digit", month:"short"}) + " " + t;
+}
+function setStatus(msg){
+  const s = g("status");
+  s.textContent = msg || "";
+  s.hidden = !msg;
+}
+
+let isAdmin = false, chats = [], active = null, msgs = [];
+let unsubList = null, unsubMsgs = null;
+
+function stopMsgs(){ if (unsubMsgs){ unsubMsgs(); unsubMsgs = null; } }
+function stopAll(){ stopMsgs(); if (unsubList){ unsubList(); unsubList = null; } }
+
+/* ---------- tampilan ---------- */
+function showApp(on){
+  g("loginView").hidden = on;
+  g("inbox").hidden = !on;
+  g("logout").hidden = !on;
+}
+function renderList(){
+  const box = g("list");
+  if (!chats.length){
+    box.innerHTML = `<div class="list-empty">Belum ada pesan masuk.</div>`;
+    return;
+  }
+  box.innerHTML = chats.map(c => `
+    <button class="row ${c.unread ? "unread" : ""} ${active && active.uid === c.uid ? "active" : ""}"
+            data-uid="${esc(c.uid)}" data-name="${esc(c.name || "Pembeli")}">
+      <div class="r-main">
+        <div class="r-name">${esc(c.name || "Pembeli")}</div>
+        <div class="r-last">${esc(c.last || "")}</div>
+      </div>
+      ${c.unread ? `<span class="r-badge">BARU</span>` : ""}
+      <span class="r-time">${fmtTime(c.ts)}</span>
+    </button>`).join("");
+}
+function renderConv(){
+  g("inbox").classList.toggle("has-chat", !!active);
+  g("conv").classList.toggle("none", !active);
+  const box = g("msgs");
+  if (!active){
+    box.innerHTML = `<div class="msgs-empty">Pilih percakapan di daftar sebelah kiri.</div>`;
+    return;
+  }
+  g("convName").textContent = active.name;
+  const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.innerHTML = msgs.length
+    ? msgs.map(m => `
+        <div class="msg ${m.from === "admin" ? "me" : "them"}">
+          <div class="bubble">${esc(m.text)}</div>
+          <div class="mt">${fmtTime(m.ts)}</div>
+        </div>`).join("")
+    : `<div class="msgs-empty">Belum ada pesan.</div>`;
+  if (stick || !box.dataset.init){ box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
+}
+function updateTitle(){
+  const n = chats.filter(c => c.unread).length;
+  document.title = (n ? "(" + n + ") " : "") + "Admin — Vince BloxStore";
+}
+
+/* ---------- inbox ---------- */
+function startList(){
+  stopAll();
+  unsubList = onValue(ref(db, "chatMeta"), snap => {
+    const arr = [];
+    snap.forEach(c => { arr.push({ uid: c.key, ...c.val() }); });
+    arr.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    chats = arr;
+    updateTitle();
+    renderList();
+    setStatus("");
+  }, err => {
+    console.error(err);
+    setStatus("Inbox gagal dimuat — cek Rules di Realtime Database.");
+  });
+}
+g("list").addEventListener("click", e => {
+  const row = e.target.closest(".row");
+  if (row) openConv(row.dataset.uid, row.dataset.name);
+});
+function openConv(uid, name){
+  active = { uid, name };
+  msgs = [];
+  g("msgs").dataset.init = "";
+  stopMsgs();
+  unsubMsgs = onValue(query(ref(db, "messages/" + uid), limitToLast(200)), snap => {
+    const arr = []; snap.forEach(c => { arr.push(c.val()); });
+    msgs = arr;
+    if (active && active.uid === uid) renderConv();
+  }, err => { console.error(err); setStatus("Pesan gagal dimuat."); });
+  update(ref(db, "chatMeta/" + uid), { unread: false }).catch(() => {});
+  renderList();
+  renderConv();
+  if (window.matchMedia("(min-width:800px)").matches) g("replyInput").focus();
+}
+g("back").addEventListener("click", () => {
+  stopMsgs(); active = null; msgs = [];
+  renderList(); renderConv();
+});
+
+/* ---------- balas / hapus ---------- */
+g("replyForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!fbReady || !isAdmin || !active) return;
+  const inp = g("replyInput"), btn = g("replyBtn");
+  const text = inp.value.trim();
+  if (!text) return;
+  btn.disabled = true;
+  try {
+    const uid = active.uid;
+    await set(push(ref(db, "messages/" + uid)), { from: "admin", text, ts: serverTimestamp() });
+    await update(ref(db, "chatMeta/" + uid), { last: "Vince: " + text.slice(0, 90), ts: serverTimestamp(), unread: false });
+    inp.value = "";
+  } catch (err){
+    console.error(err);
+    setStatus("Gagal mengirim balasan.");
+  } finally {
+    btn.disabled = false;
+    inp.focus();
+  }
+});
+g("del").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin || !active) return;
+  if (!confirm("Hapus seluruh percakapan dengan " + active.name + "? Tidak bisa dibatalkan.")) return;
+  const uid = active.uid;
+  try {
+    stopMsgs();
+    active = null; msgs = [];
+    await remove(ref(db, "messages/" + uid));
+    await remove(ref(db, "chatMeta/" + uid));
+  } catch (err){
+    console.error(err);
+    setStatus("Gagal menghapus percakapan.");
+  }
+  renderConv();
+});
+
+/* ---------- login / logout ---------- */
+g("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const u = g("user").value.trim().toLowerCase();
+  const p = g("pass").value;
+  const err = g("err"), btn = g("submit");
+  err.textContent = "";
+  if (!fbReady){ err.textContent = "Belum tersambung ke server — muat ulang halaman."; return; }
+  if (!u || !p){ err.textContent = "Isi username dan password."; return; }
+  if (u !== ADMIN_USERNAME){ err.textContent = "Username atau password salah."; return; }
+  btn.disabled = true; btn.textContent = "Memeriksa…";
+  try {
+    await signInWithEmailAndPassword(auth, ADMIN_EMAIL, p);
+    g("pass").value = "";
+  } catch (ex){
+    console.error(ex);
+    err.textContent = ex.code === "auth/network-request-failed"
+      ? "Koneksi bermasalah, coba lagi."
+      : "Username atau password salah.";
+  } finally {
+    btn.disabled = false; btn.textContent = "Masuk";
+  }
+});
+g("logout").addEventListener("click", async () => {
+  if (!fbReady) return;
+  try { await signOut(auth); } catch (e) { console.error(e); }
+});
+
+/* ---------- status login ---------- */
+function startAuthWatch(){
+  onAuthStateChanged(auth, u => {
+    isAdmin = !!u && !u.isAnonymous && u.email === ADMIN_EMAIL;
+    stopAll();
+    active = null; msgs = []; chats = [];
+    updateTitle();
+    showApp(isAdmin);
+    if (isAdmin){ renderList(); renderConv(); startList(); }
+  });
+}
+
+/* ---------- sambungkan ke Firebase ---------- */
+try {
+  const B = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const [A1, A2, A3] = await Promise.all([
+    import(B + "firebase-app.js"),
+    import(B + "firebase-auth.js"),
+    import(B + "firebase-database.js")
+  ]);
+  ({ initializeApp } = A1);
+  ({ getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = A2);
+  ({ getDatabase, ref, push, set, update, remove, onValue, query, limitToLast, serverTimestamp } = A3);
+  app  = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db   = getDatabase(app);
+  fbReady = true;
+  startAuthWatch();
+} catch (err){
+  fbError = err;
+  console.error("Firebase gagal dimuat:", err);
+  setStatus(location.protocol === "file:"
+    ? "⚠ Buka lewat alamat https:// (GitHub Pages), bukan file lokal."
+    : "⚠ Belum tersambung ke server: " + String(err.code || err.message || err).slice(0, 90));
+}
+</script>
+</body>
+</html>
