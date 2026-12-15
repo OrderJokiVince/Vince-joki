@@ -422,6 +422,7 @@ footer .admin-link:hover{color:var(--red)}
       <div class="receipt"><pre id="billText"></pre></div>
       <div class="bill-actions">
         <a class="btn btn-red" id="btnWA" href="#" target="_blank" rel="noopener">Kirim ke WA Vince ↗</a>
+        <button class="btn btn-outline" id="btnChat">Kirim ke Chat 💬</button>
         <button class="btn btn-outline" id="btnCopy">Salin Bill</button>
         <button class="btn btn-ghost" id="btnBack">← &nbsp;Ubah pesanan</button>
         <button class="btn btn-ghost" id="btnNew">✕ &nbsp;Pesanan baru (reset)</button>
@@ -477,7 +478,7 @@ footer .admin-link:hover{color:var(--red)}
                tanda + dan tanpa spasi. Contoh: 0812-3456-7890
                menjadi "6281234567890".
    ============================================================ */
-const WA_NUMBER = "6281234567890"; // <<<<<< GANTI NOMOR WA VINCE DI SINI
+const WA_NUMBER = "6287720390556"; // nomor WA Vince
 const STORE_NAME = "VINCE BLOXSTORE";
 
 /* ============================================================
@@ -844,6 +845,24 @@ function closeBill(){
   document.body.style.overflow = "";
 }
 
+/* ---------- Kirim bill ke chat (versi ringkas) ---------- */
+function buildChatBillText(){
+  const lines = ["🧾 PESANAN " + currentTicket];
+  cartEntries().forEach((e, i) => {
+    lines.push((i + 1) + ". " + e.item.name + (e.qty > 1 ? " x" + e.qty : "") + " — " + rupiah(e.item.price * e.qty));
+  });
+  lines.push("💰 TOTAL: " + rupiah(cartTotal()));
+  return lines.join("\n");
+}
+function sendBillToChatClick(){
+  if (!cartCount()) return;
+  if (typeof window.sendBillToChat !== "function"){
+    toast("Chat belum siap — coba lagi sebentar");
+    return;
+  }
+  window.sendBillToChat(buildChatBillText());
+}
+
 /* ---------- Salin bill ---------- */
 async function copyBill(){
   const text = $("#billText").textContent;
@@ -883,6 +902,7 @@ $("#btnBack").addEventListener("click", backToReview);
 $("#billClose").addEventListener("click", closeBill);
 $("#overlay").addEventListener("click", e => { if (e.target.id === "overlay") closeBill(); });
 $("#btnCopy").addEventListener("click", copyBill);
+$("#btnChat").addEventListener("click", sendBillToChatClick);
 $("#btnNew").addEventListener("click", () => {
   cart.clear();
   renderMenu();
@@ -946,6 +966,7 @@ function setDot(n){
   d.classList.toggle("show", n > 0);
 }
 function stopMsgs(){ if (unsubMsgs){ unsubMsgs(); unsubMsgs = null; } }
+let pendingBill = null;   // bill yang menunggu nama panggilan diisi
 function showView(id){ ["vName","vBuyer"].forEach(v => g(v).classList.toggle("on", v === id)); }
 
 /* ---------- render ---------- */
@@ -985,6 +1006,7 @@ function openPanel(){
 }
 function closePanel(){
   panelOpen = false;
+  if (!buyerName) pendingBill = null;
   g("chatPanel").classList.remove("open");
 }
 g("chatFab").addEventListener("click", () => panelOpen ? closePanel() : openPanel());
@@ -1007,6 +1029,56 @@ async function ensureAnon(){
   user = auth.currentUser;
 }
 
+// kirim satu pesan (maks 500 karakter sesuai Rules)
+async function sendBuyerMessage(text, preview){
+  await ensureAnon();
+  if (!unsubMsgs) startBuyerChat();
+  const uid = user.uid;
+  await set(push(ref(db, "messages/" + uid)), { from: "buyer", text, ts: serverTimestamp() });
+  await update(ref(db, "chatMeta/" + uid), { name: buyerName, last: (preview || text).slice(0, 100), ts: serverTimestamp(), unread: true });
+}
+
+// pecah teks panjang per baris supaya tiap pesan <= 480 karakter
+function splitText(text, max = 480){
+  const out = []; let cur = "";
+  for (const line of text.split("\n")){
+    let l = line;
+    while (l.length > max){
+      if (cur){ out.push(cur); cur = ""; }
+      out.push(l.slice(0, max)); l = l.slice(max);
+    }
+    if (cur && (cur + "\n" + l).length > max){ out.push(cur); cur = l; }
+    else cur = cur ? cur + "\n" + l : l;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+async function deliverBill(text){
+  try {
+    const ls = text.split("\n");
+    const preview = ls[0] + " · " + ls[ls.length - 1];
+    for (const part of splitText(text)) await sendBuyerMessage(part, preview);
+    say("✓ Pesanan terkirim ke chat");
+  } catch (err){
+    console.error(err);
+    say("Gagal mengirim ke chat — coba lagi");
+  }
+}
+
+// dipanggil tombol "Kirim ke Chat" di layar bill
+window.sendBillToChat = async text => {
+  if (needFb()) return;
+  if (typeof window.closeBill === "function") window.closeBill();
+  openPanel();
+  if (!buyerName){
+    pendingBill = text;
+    say("Isi nama dulu — pesanan otomatis terkirim");
+    return;
+  }
+  await deliverBill(text);
+};
+
 g("nameForm").addEventListener("submit", async e => {
   e.preventDefault();
   if (needFb()) return;
@@ -1019,6 +1091,7 @@ g("nameForm").addEventListener("submit", async e => {
   startBuyerChat();
   renderPanel();
   setTimeout(() => g("buyerInput").focus(), 50);
+  if (pendingBill){ const t = pendingBill; pendingBill = null; deliverBill(t); }
 });
 
 g("buyerForm").addEventListener("submit", async e => {
@@ -1029,11 +1102,7 @@ g("buyerForm").addEventListener("submit", async e => {
   if (!text) return;
   btn.disabled = true;
   try {
-    await ensureAnon();
-    if (!unsubMsgs) startBuyerChat();
-    const uid = user.uid;
-    await set(push(ref(db, "messages/" + uid)), { from: "buyer", text, ts: serverTimestamp() });
-    await update(ref(db, "chatMeta/" + uid), { name: buyerName, last: text.slice(0, 100), ts: serverTimestamp(), unread: true });
+    await sendBuyerMessage(text);
     inp.value = "";
   } catch (err){
     console.error(err);
