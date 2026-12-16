@@ -143,7 +143,6 @@ body{background:var(--black);color:var(--white);font-family:var(--font-body);ove
 .tag.paid{background:#fff;color:#000}
 .tag.unpaid{border:1px solid var(--red);color:var(--red)}
 .flag{color:var(--red);margin-right:5px}
-.nick{font-weight:400;color:var(--grey);font-size:12px;margin-left:7px}
 .conv.none .conv-head,.conv.none .reply,.conv.none .quick,.conv.none .tools{display:none}
 .conv.none .msgs{justify-content:center}
 #back{display:none}
@@ -170,6 +169,11 @@ select.field{background:var(--black);appearance:auto}
 .btn.alt{background:transparent;border-color:var(--line);color:var(--grey)}
 .btn.alt:hover{border-color:var(--white);color:var(--white);background:transparent}
 .x-row{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.tab{position:relative}
+.tab-dot{position:absolute;top:9px;margin-left:6px;width:9px;height:9px;border-radius:50%;background:var(--red)}
+.dm{display:flex;flex-direction:column;height:calc(100vh - 64px - 49px);height:calc(100dvh - 64px - 49px)}
+.dm-head{padding:14px 16px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
+.dm-head small{display:block;font-family:var(--font-mono);font-weight:400;font-size:10.5px;color:var(--grey);margin-top:3px}
 .x-main{flex:1;min-width:0}
 .x-name{font-weight:700;font-size:14px}
 .x-sub{font-size:12px;color:var(--grey);margin-top:3px;word-break:break-word}
@@ -195,6 +199,7 @@ select.field{background:var(--black);appearance:auto}
 <nav class="tabs" id="tabs" hidden>
   <button type="button" class="tab on" data-tab="chat">💬 CHAT</button>
   <button type="button" class="tab" data-tab="shop">🛠 TOKO</button>
+  <button type="button" class="tab" data-tab="dm">👑 OWNER<span class="tab-dot" id="dmDot" hidden></span></button>
 </nav>
 
 <!-- LOGIN -->
@@ -290,6 +295,16 @@ select.field{background:var(--black);appearance:auto}
   </div>
 </section>
 
+<!-- CHAT DENGAN OWNER -->
+<section class="dm" id="dmView" hidden>
+  <div class="dm-head">Chat dengan Owner<small>Hanya kamu dan owner yang melihat percakapan ini.</small></div>
+  <div class="msgs" id="dmMsgs"></div>
+  <form class="reply" id="dmForm" autocomplete="off">
+    <input id="dmInput" type="text" maxlength="500" placeholder="Tulis pesan ke owner…">
+    <button type="submit" id="dmBtn">KIRIM</button>
+  </form>
+</section>
+
 <div class="lightbox" id="lightbox">
   <img id="lightImg" alt="">
   <div class="lb-bar">
@@ -310,6 +325,7 @@ const firebaseConfig = {
   measurementId: "G-83QCY1JJEE"
 };
 
+const OWNER_USERNAME = "ownervince";               // khusus owner.html, tidak bisa login di sini
 const ADMIN_USERNAME = "adminvince";               // tidak peduli huruf besar/kecil
 const ADMIN_EMAIL    = "vincebloxstore@gmail.com"; // akun ini dibuat di Firebase Console
 
@@ -328,7 +344,7 @@ const QUICK_REPLIES = [
 
 // Fungsi Firebase diisi lewat import dinamis di akhir script
 let initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut;
-let getDatabase, ref, push, set, update, remove, onValue, query, limitToLast, serverTimestamp, runTransaction;
+let getDatabase, ref, push, set, update, remove, get, onValue, onDisconnect, query, limitToLast, serverTimestamp, runTransaction;
 let fbReady = false, fbError = null, app, auth, db;
 
 const g = id => document.getElementById(id);
@@ -348,6 +364,7 @@ function setStatus(msg){
 
 let isAdmin = false, chats = [], active = null, msgs = [];
 let labels = {}, filter = "all", labelErr = "";
+let authSeq = 0, unsubSelf = null;
 let buyerReadAt = 0, lastMarkedA = 0, unsubRead = null;
 const pending = new Set();   // kunci pesan yang sedang dikirim
 let unsubList = null, unsubMsgs = null, unsubLabels = null, unsubStore = null;
@@ -362,6 +379,7 @@ function stopAll(){
   if (unsubList){ unsubList(); unsubList = null; }
   if (unsubLabels){ unsubLabels(); unsubLabels = null; }
   if (unsubStore){ unsubStore(); unsubStore = null; }
+  if (unsubSelf){ unsubSelf(); unsubSelf = null; }
 }
 
 /* ---------- foto: dikecilkan di browser lalu disimpan di database ---------- */
@@ -452,6 +470,7 @@ function applyTab(){
   g("tabs").hidden = !isAdmin;
   g("inbox").hidden = !(isAdmin && tab === "chat");
   g("shopView").hidden = !(isAdmin && tab === "shop");
+  g("dmView").hidden = !(isAdmin && tab === "dm");
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
 }
 g("tabs").addEventListener("click", e => {
@@ -459,46 +478,21 @@ g("tabs").addEventListener("click", e => {
   if (!b) return;
   tab = b.dataset.tab;
   applyTab();
+  if (tab === "dm"){ markDmRead(); renderDm(); }
+  else g("dmDot").hidden = !dmUnread;
 });
 function showApp(on){
   g("loginView").hidden = on;
   g("logout").hidden = !on;
   applyTab();
 }
-/* ---------- nama "Customer 1, Customer 2, …" ---------- */
-const numbered = new Set();   // chat yang nomornya sudah diberikan sesi ini
-let assigning = false;
-function custName(c){
-  const L = labels[c.uid] || {};
-  return L.num ? "Customer " + L.num : (c.name || "Pembeli");
-}
-function custFull(c){
-  const L = labels[c.uid] || {};
-  return L.num ? "Customer " + L.num + (c.name ? " · " + c.name : "") : (c.name || "Pembeli");
-}
+
+/* ---------- nama pembeli ---------- */
+function custName(c){ return c.name || "Pembeli"; }
+function custFull(c){ return c.name || "Pembeli"; }
 function nameOf(uid, fallback){
   const c = chats.find(x => x.uid === uid);
   return c ? custFull(c) : fallback;
-}
-// beri nomor urut permanen ke chat yang belum bernomor (yang paling lama dulu)
-async function assignNumbers(){
-  if (assigning || !isAdmin || !fbReady) return;
-  const todo = chats
-    .filter(c => !(labels[c.uid] && labels[c.uid].num) && !numbered.has(c.uid))
-    .sort((a, b) => (a.ts || 0) - (b.ts || 0));
-  if (!todo.length) return;
-  assigning = true;
-  try {
-    for (const c of todo){
-      const r = await runTransaction(ref(db, "chatLabels/_counter"), n => (n || 0) + 1);
-      numbered.add(c.uid);
-      await update(ref(db, "chatLabels/" + c.uid), { num: r.snapshot.val() });
-    }
-  } catch (err){
-    console.error(err);
-  } finally {
-    assigning = false;
-  }
 }
 
 const FILTERS = [
@@ -533,7 +527,7 @@ function renderList(){
     <button class="row ${c.unread ? "unread" : ""} ${active && active.uid === c.uid ? "active" : ""}"
             data-uid="${esc(c.uid)}" data-name="${esc(custFull(c))}">
       <div class="r-main">
-        <div class="r-name">${L.flag ? `<span class="flag">⚑</span>` : ""}${esc(custName(c))}${L.num && c.name ? `<span class="nick">${esc(c.name)}</span>` : ""}${
+        <div class="r-name">${L.flag ? `<span class="flag">⚑</span>` : ""}${esc(custName(c))}${
           L.pay === "paid" ? `<span class="tag paid">SUDAH BAYAR</span>` :
           L.pay === "unpaid" ? `<span class="tag unpaid">BELUM BAYAR</span>` : ""}</div>
         <div class="r-last">${esc(c.last || "")}</div>
@@ -589,7 +583,6 @@ function startList(){
     updateTitle();
     renderList();
     setStatus(labelErr);
-    assignNumbers();
   }, err => {
     console.error(err);
     setStatus("Inbox gagal dimuat — cek Rules di Realtime Database.");
@@ -601,7 +594,6 @@ function startList(){
     labelErr = "";
     renderList();
     if (active) renderTools();
-    assignNumbers();
   }, err => {
     console.error(err);
     labelErr = "Label belum bisa dipakai — perbarui Rules database (tambah bagian chatLabels).";
@@ -655,6 +647,7 @@ async function sendAdmin(payload, preview){
   try {
     await set(r, { from: "admin", ...payload, ts: serverTimestamp() });
     await update(ref(db, "chatMeta/" + uid), { last: "Vince: " + String(preview).slice(0, 90), ts: serverTimestamp(), unread: false });
+    logAct("chat", (payload.img ? "Mengirim foto ke " : "Membalas ") + nameOf(uid, "pembeli"));
   } finally {
     pending.delete(r.key);
     if (active && active.uid === uid) renderConv();
@@ -695,9 +688,10 @@ g("replyForm").addEventListener("submit", async e => {
     inp.focus();
   }
 });
-async function setLabel(uid, obj){
+async function setLabel(uid, obj, logText){
   try {
     await update(ref(db, "chatLabels/" + uid), obj);
+    if (logText) logAct("label", logText);
   } catch (err){
     console.error(err);
     setStatus("Label gagal disimpan — pastikan Rules database sudah diperbarui.");
@@ -707,12 +701,14 @@ async function deleteChat(){
   if (!fbReady || !isAdmin || !active) return;
   if (!confirm("Hapus seluruh percakapan dengan " + nameOf(active.uid, active.name) + "? Tidak bisa dibatalkan.")) return;
   const uid = active.uid;
+  const who = nameOf(uid, active.name);
   try {
     stopMsgs();
     active = null; msgs = [];
     await remove(ref(db, "messages/" + uid));
     await remove(ref(db, "chatMeta/" + uid));
     remove(ref(db, "chatLabels/" + uid)).catch(() => {});
+    logAct("chat", "Menghapus chat " + who);
   } catch (err){
     console.error(err);
     setStatus("Gagal menghapus percakapan.");
@@ -724,8 +720,10 @@ g("tools").addEventListener("click", e => {
   const b = e.target.closest(".t-btn");
   if (!b || !fbReady || !isAdmin || !active) return;
   const uid = active.uid, L = labels[uid] || {}, act = b.dataset.act;
-  if (act === "flag") setLabel(uid, { flag: L.flag ? null : true });
-  else if (act === "unpaid" || act === "paid") setLabel(uid, { pay: L.pay === act ? null : act });  // ketuk lagi = hapus label
+  const who = nameOf(uid, active.name);
+  if (act === "flag") setLabel(uid, { flag: L.flag ? null : true }, (L.flag ? "Melepas tanda " : "Menandai ") + who);
+  else if (act === "unpaid" || act === "paid") setLabel(uid, { pay: L.pay === act ? null : act },   // ketuk lagi = hapus label
+    L.pay === act ? "Menghapus label bayar " + who : (act === "paid" ? "Menandai SUDAH BAYAR: " : "Menandai BELUM BAYAR: ") + who);
   else if (act === "del") deleteChat();
 });
 
@@ -844,6 +842,7 @@ g("discSave").addEventListener("click", async () => {
   try {
     await set(ref(db, "store/discount"), { active, percent, text: g("discText").value.trim().slice(0, 120) });
     discDirty = false;
+    logAct("diskon", active ? "Mengaktifkan diskon " + percent + "%" : "Mematikan diskon");
     shopMsg(active ? "✓ Diskon " + percent + "% aktif — langsung tampil di toko" : "✓ Diskon dimatikan");
   } catch (err){
     console.error(err);
@@ -873,6 +872,7 @@ g("menuForm").addEventListener("submit", async e => {
   try {
     if (editingKey) await set(ref(db, "store/menu/" + editingKey), data);
     else await set(push(ref(db, "store/menu")), data);
+    logAct("menu", (wasEdit ? "Mengubah menu: " : "Menambah menu: ") + name + " (" + rp(price) + ")");
     resetMenuForm();
     shopMsg(wasEdit ? "✓ Menu diperbarui" : "✓ Menu ditambahkan — langsung tampil di toko");
   } catch (err){
@@ -898,6 +898,7 @@ g("extraList").addEventListener("click", async e => {
     try {
       await remove(ref(db, "store/menu/" + key));
       if (editingKey === key) resetMenuForm();
+      logAct("menu", "Menghapus menu: " + m.name);
       shopMsg("✓ Menu dihapus");
     } catch (err){
       console.error(err);
@@ -916,6 +917,7 @@ g("catForm").addEventListener("submit", async e => {
   try {
     await set(push(ref(db, "store/cats")), { name, top: g("cTop").checked, ts: serverTimestamp() });
     g("cName").value = "";
+    logAct("kategori", "Membuat kategori: " + name);
     shopMsg("✓ Kategori dibuat — pilih di kolom Kategori untuk mengisinya dengan menu");
   } catch (err){
     console.error(err);
@@ -939,6 +941,7 @@ async function deleteCategory(key){
       await Promise.all(Object.keys(paths).map(pth => remove(ref(db, "store/" + pth))));   // cadangan
     }
     if (editingKey && items.some(([k]) => k === editingKey)) resetMenuForm();
+    logAct("kategori", "Menghapus kategori: " + c.name + (items.length ? " (" + items.length + " menu)" : ""));
     shopMsg("✓ Kategori dihapus");
   } catch (err){
     console.error(err);
@@ -952,10 +955,117 @@ g("catItems").addEventListener("click", async e => {
   if (!c) return;
   if (b.dataset.act === "delcat") return deleteCategory(key);
   if (b.dataset.act === "pos"){
-    try { await update(ref(db, "store/cats/" + key), { top: !c.top }); }
+    try { await update(ref(db, "store/cats/" + key), { top: !c.top }); logAct("kategori", "Memindah kategori " + c.name + " ke " + (c.top ? "bawah" : "atas")); }
     catch (err){ console.error(err); shopMsg("Gagal mengubah posisi."); }
   }
 });
+
+/* ---------- identitas, status online, catatan aktivitas ---------- */
+let me = null, presenceUnsub = null, hbTimer = null;
+function logAct(type, text){
+  if (!fbReady || !me) return;
+  push(ref(db, "activity"), { uid: me.uid, user: me.name, type, text: String(text).slice(0, 200), ts: serverTimestamp() }).catch(() => {});
+}
+function stopPresence(){
+  if (presenceUnsub){ presenceUnsub(); presenceUnsub = null; }
+  if (hbTimer){ clearInterval(hbTimer); hbTimer = null; }
+}
+function startPresence(){
+  stopPresence();
+  if (!me) return;
+  const pr = ref(db, "presence/" + me.uid);
+  presenceUnsub = onValue(ref(db, ".info/connected"), snap => {
+    if (snap.val() !== true) return;
+    onDisconnect(pr).set({ username: me.name, online: false, lastSeen: serverTimestamp() })
+      .then(() => set(pr, { username: me.name, online: true, lastSeen: serverTimestamp() }))
+      .catch(() => {});
+  });
+  hbTimer = setInterval(() => {
+    if (!document.hidden) update(pr, { lastSeen: serverTimestamp() }).catch(() => {});
+  }, 60000);
+}
+async function goOffline(){
+  if (!me || !fbReady) return;
+  stopPresence();
+  const pr = ref(db, "presence/" + me.uid);
+  try {
+    await onDisconnect(pr).cancel();
+    await set(pr, { username: me.name, online: false, lastSeen: serverTimestamp() });
+  } catch (e) {}
+}
+
+/* ---------- chat dengan owner ---------- */
+let dmMsgs = [], dmUnread = false, dmUnsub = null, dmMetaUnsub = null;
+function stopDm(){
+  if (dmUnsub){ dmUnsub(); dmUnsub = null; }
+  if (dmMetaUnsub){ dmMetaUnsub(); dmMetaUnsub = null; }
+  dmMsgs = []; dmUnread = false;
+  g("dmDot").hidden = true;
+}
+function startDm(){
+  stopDm();
+  if (!me) return;
+  const uid = me.uid;
+  dmUnsub = onValue(query(ref(db, "staffChat/" + uid), limitToLast(80)), snap => {
+    const arr = []; snap.forEach(c => { arr.push({ key: c.key, ...c.val() }); });
+    dmMsgs = arr;
+    if (tab === "dm"){ renderDm(); markDmRead(); }
+  }, () => {});
+  dmMetaUnsub = onValue(ref(db, "staffMeta/" + uid), snap => {
+    const v = snap.val() || {};
+    dmUnread = !!v.unreadAdmin;
+    g("dmDot").hidden = !(dmUnread && tab !== "dm");
+    if (tab === "dm" && dmUnread) markDmRead();
+  }, () => {});
+}
+function markDmRead(){
+  if (!fbReady || !me || !dmUnread) return;
+  update(ref(db, "staffMeta/" + me.uid), { unreadAdmin: false }).catch(() => {});
+}
+function renderDm(){
+  const box = g("dmMsgs");
+  const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.innerHTML = dmMsgs.length ? dmMsgs.map(m => `
+    <div class="msg ${m.from === "admin" ? "me" : "them"}">
+      <div class="bubble">${esc(m.text)}</div>
+      <div class="mt">${m.from === "owner" ? "Owner · " : ""}${fmtTime(m.ts)}</div>
+    </div>`).join("") : `<div class="msgs-empty">Belum ada pesan dengan owner.</div>`;
+  if (stick || !box.dataset.init){ box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
+}
+g("dmForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!fbReady || !isAdmin || !me) return;
+  const inp = g("dmInput"), btn = g("dmBtn");
+  const text = inp.value.trim();
+  if (!text) return;
+  btn.disabled = true;
+  inp.value = "";
+  try {
+    await set(push(ref(db, "staffChat/" + me.uid)), { from: "admin", text, ts: serverTimestamp() });
+    await update(ref(db, "staffMeta/" + me.uid), { name: me.name, last: "Admin: " + text.slice(0, 80), ts: serverTimestamp(), unreadOwner: true });
+  } catch (err){
+    console.error(err);
+    inp.value = text;
+    setStatus("Pesan ke owner gagal dikirim.");
+  } finally {
+    btn.disabled = false;
+    inp.focus();
+  }
+});
+
+/* ---------- akun admin tambahan (dibuat owner lewat owner.html) ---------- */
+function usernameToEmail(u){
+  if (u === OWNER_USERNAME) return null;           // akun owner hanya untuk owner.html
+  if (u === ADMIN_USERNAME) return ADMIN_EMAIL;
+  return /^[a-z0-9._-]{3,20}$/.test(u) ? u + "@jokivince.app" : null;
+}
+// admin tambahan: kalau aksesnya dicabut owner, otomatis keluar
+function startSelfWatch(uid){
+  if (unsubSelf) unsubSelf();
+  unsubSelf = onValue(ref(db, "admins/" + uid), snap => {
+    if (!snap.exists()){ setStatus("Akses admin akun ini sudah dicabut."); signOut(auth).catch(() => {}); }
+  }, () => {});
+}
 
 /* ---------- login / logout ---------- */
 g("loginForm").addEventListener("submit", async e => {
@@ -966,10 +1076,11 @@ g("loginForm").addEventListener("submit", async e => {
   err.textContent = "";
   if (!fbReady){ err.textContent = "Belum tersambung ke server — muat ulang halaman."; return; }
   if (!u || !p){ err.textContent = "Isi username dan password."; return; }
-  if (u !== ADMIN_USERNAME){ err.textContent = "Username atau password salah."; return; }
+  const loginEmail = usernameToEmail(u);
+  if (!loginEmail){ err.textContent = "Username atau password salah."; return; }
   btn.disabled = true; btn.textContent = "Memeriksa…";
   try {
-    await signInWithEmailAndPassword(auth, ADMIN_EMAIL, p);
+    await signInWithEmailAndPassword(auth, loginEmail, p);
     g("pass").value = "";
   } catch (ex){
     console.error(ex);
@@ -982,18 +1093,44 @@ g("loginForm").addEventListener("submit", async e => {
 });
 g("logout").addEventListener("click", async () => {
   if (!fbReady) return;
+  await goOffline();
   try { await signOut(auth); } catch (e) { console.error(e); }
 });
 
 /* ---------- status login ---------- */
 function startAuthWatch(){
-  onAuthStateChanged(auth, u => {
-    isAdmin = !!u && !u.isAnonymous && u.email === ADMIN_EMAIL;
+  onAuthStateChanged(auth, async u => {
+    const my = ++authSeq;
+    let ok = false, main = false, name = "";
+    if (u && !u.isAnonymous){
+      if (u.email === ADMIN_EMAIL){ ok = true; main = true; name = "AdminVince"; }
+      else {
+        try {
+          const s = await get(ref(db, "admins/" + u.uid));
+          ok = s.exists();
+          name = ok ? String((s.val() && s.val().username) || "admin") : "";
+        } catch (e) { ok = false; }
+      }
+      if (my !== authSeq) return;   // ada perubahan login yang lebih baru
+      if (!ok){
+        setStatus("Akun ini bukan admin.");
+        try { await signOut(auth); } catch (e) {}
+        return;
+      }
+    }
+    stopPresence(); stopDm();
+    isAdmin = ok;
+    me = ok ? { uid: u.uid, name } : null;
     stopAll();
-    active = null; msgs = []; chats = []; labels = {}; labelErr = ""; numbered.clear();
+    active = null; msgs = []; chats = []; labels = {}; labelErr = "";
     updateTitle();
     showApp(isAdmin);
-    if (isAdmin){ renderList(); renderConv(); startList(); startStore(); }
+    if (isAdmin){
+      renderList(); renderConv();
+      startList(); startStore();
+      startPresence(); startDm();
+      if (!main) startSelfWatch(u.uid);
+    }
   });
 }
 
@@ -1007,7 +1144,7 @@ try {
   ]);
   ({ initializeApp } = A1);
   ({ getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = A2);
-  ({ getDatabase, ref, push, set, update, remove, onValue, query, limitToLast, serverTimestamp, runTransaction } = A3);
+  ({ getDatabase, ref, push, set, update, remove, get, onValue, onDisconnect, query, limitToLast, serverTimestamp, runTransaction } = A3);
   app  = initializeApp(firebaseConfig);
   auth = getAuth(app);
   db   = getDatabase(app);
@@ -1022,4 +1159,4 @@ try {
 }
 </script>
 </body>
-  </html>
+</html>
