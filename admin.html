@@ -143,6 +143,7 @@ body{background:var(--black);color:var(--white);font-family:var(--font-body);ove
 .tag.paid{background:#fff;color:#000}
 .tag.unpaid{border:1px solid var(--red);color:var(--red)}
 .flag{color:var(--red);margin-right:5px}
+.nick{font-weight:400;color:var(--grey);font-size:12px;margin-left:7px}
 .conv.none .conv-head,.conv.none .reply,.conv.none .quick,.conv.none .tools{display:none}
 .conv.none .msgs{justify-content:center}
 #back{display:none}
@@ -486,13 +487,40 @@ function showApp(on){
   g("logout").hidden = !on;
   applyTab();
 }
-
-/* ---------- nama pembeli ---------- */
-function custName(c){ return c.name || "Pembeli"; }
-function custFull(c){ return c.name || "Pembeli"; }
+/* ---------- nama "Customer 1, Customer 2, …" ---------- */
+const numbered = new Set();   // chat yang nomornya sudah diberikan sesi ini
+let assigning = false;
+function custName(c){
+  const L = labels[c.uid] || {};
+  return L.num ? "Customer " + L.num : (c.name || "Pembeli");
+}
+function custFull(c){
+  const L = labels[c.uid] || {};
+  return L.num ? "Customer " + L.num + (c.name ? " · " + c.name : "") : (c.name || "Pembeli");
+}
 function nameOf(uid, fallback){
   const c = chats.find(x => x.uid === uid);
   return c ? custFull(c) : fallback;
+}
+// beri nomor urut permanen ke chat yang belum bernomor (yang paling lama dulu)
+async function assignNumbers(){
+  if (assigning || !isAdmin || !fbReady) return;
+  const todo = chats
+    .filter(c => !(labels[c.uid] && labels[c.uid].num) && !numbered.has(c.uid))
+    .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  if (!todo.length) return;
+  assigning = true;
+  try {
+    for (const c of todo){
+      const r = await runTransaction(ref(db, "chatLabels/_counter"), n => (n || 0) + 1);
+      numbered.add(c.uid);
+      await update(ref(db, "chatLabels/" + c.uid), { num: r.snapshot.val() });
+    }
+  } catch (err){
+    console.error(err);
+  } finally {
+    assigning = false;
+  }
 }
 
 const FILTERS = [
@@ -527,7 +555,7 @@ function renderList(){
     <button class="row ${c.unread ? "unread" : ""} ${active && active.uid === c.uid ? "active" : ""}"
             data-uid="${esc(c.uid)}" data-name="${esc(custFull(c))}">
       <div class="r-main">
-        <div class="r-name">${L.flag ? `<span class="flag">⚑</span>` : ""}${esc(custName(c))}${
+        <div class="r-name">${L.flag ? `<span class="flag">⚑</span>` : ""}${esc(custName(c))}${L.num && c.name ? `<span class="nick">${esc(c.name)}</span>` : ""}${
           L.pay === "paid" ? `<span class="tag paid">SUDAH BAYAR</span>` :
           L.pay === "unpaid" ? `<span class="tag unpaid">BELUM BAYAR</span>` : ""}</div>
         <div class="r-last">${esc(c.last || "")}</div>
@@ -583,6 +611,7 @@ function startList(){
     updateTitle();
     renderList();
     setStatus(labelErr);
+    assignNumbers();
   }, err => {
     console.error(err);
     setStatus("Inbox gagal dimuat — cek Rules di Realtime Database.");
@@ -594,6 +623,7 @@ function startList(){
     labelErr = "";
     renderList();
     if (active) renderTools();
+    assignNumbers();
   }, err => {
     console.error(err);
     labelErr = "Label belum bisa dipakai — perbarui Rules database (tambah bagian chatLabels).";
@@ -1122,7 +1152,7 @@ function startAuthWatch(){
     isAdmin = ok;
     me = ok ? { uid: u.uid, name } : null;
     stopAll();
-    active = null; msgs = []; chats = []; labels = {}; labelErr = "";
+    active = null; msgs = []; chats = []; labels = {}; labelErr = ""; numbered.clear();
     updateTitle();
     showApp(isAdmin);
     if (isAdmin){
