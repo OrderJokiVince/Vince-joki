@@ -717,6 +717,7 @@ const MENU = [
 // Beri ID unik tiap item: "indexKategori-indexItem"
 /* ---------- Katalog dinamis: menu bawaan + menu tambahan dari admin + diskon ---------- */
 let EXTRA = [];                                   // menu tambahan (dari admin, lewat Firebase)
+let CATS_EXTRA = [];                              // kategori buatan admin (mis. untuk event)
 let DISCOUNT = { active: false, percent: 0, text: "" };
 let CATALOG = [];                                 // [{ cat, items:[{ name, desc, base, price, id }] }]
 let ITEMS = [];                                   // daftar datar semua menu
@@ -728,17 +729,22 @@ function applyDisc(p){
   return Math.max(50, Math.round(p * (100 - pct) / 100 / 50) * 50);   // dibulatkan ke Rp50
 }
 function rebuildCatalog(){
-  const cats = [], byName = new Map();
-  const slot = name => {
+  const base = [], top = [], bottom = [], byName = new Map();
+  const make = (name, list) => {
     const k = name.trim().toLowerCase();
-    if (!byName.has(k)){ const c = { cat: name.trim(), items: [] }; byName.set(k, c); cats.push(c); }
-    return byName.get(k);
+    if (byName.has(k)) return byName.get(k);
+    const c = { cat: name.trim(), items: [] };
+    byName.set(k, c); list.push(c);
+    return c;
   };
   MENU.forEach((c, ci) => {
-    const t = slot(c.cat);
+    const t = make(c.cat, base);
     c.items.forEach((it, ii) => t.items.push({ name: it.name, desc: it.desc || "", base: it.price, id: ci + "-" + ii }));
   });
-  EXTRA.forEach(m => slot(m.cat).items.push({ name: m.name, desc: m.desc, base: m.price, id: "x-" + m.key }));
+  CATS_EXTRA.forEach(cd => make(cd.name, cd.top ? top : bottom));   // kategori buatan admin
+  EXTRA.forEach(m => make(m.cat, bottom).items.push({ name: m.name, desc: m.desc, base: m.price, id: "x-" + m.key }));
+  // urutan: kategori event (atas) → kategori bawaan → kategori buatan lain; kategori kosong disembunyikan
+  const cats = [...top, ...base, ...bottom].filter(c => c.items.length);
   cats.forEach(c => c.items.forEach(it => { it.price = applyDisc(it.base); }));
   CATALOG = cats;
   ITEMS = cats.flatMap(c => c.items.map(it => ({ ...it, cat: c.cat })));
@@ -1030,6 +1036,10 @@ function applyStore(v){
     percent: Math.min(90, Math.max(0, Math.round(Number(d.percent) || 0))),
     text: String(d.text || "").slice(0, 120)
   };
+  CATS_EXTRA = Object.entries((v && v.cats) || {})
+    .map(([key, c]) => ({ key, name: String((c && c.name) || "").trim(), top: !!(c && c.top), ts: Number(c && c.ts) || 0 }))
+    .filter(c => c.name)
+    .sort((a, b) => a.ts - b.ts);
   EXTRA = Object.entries((v && v.menu) || {})
     .map(([key, m]) => ({
       key, cat: String((m && m.cat) || "").trim(), name: String((m && m.name) || "").trim(),
