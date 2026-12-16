@@ -57,7 +57,7 @@ body{background:var(--black);color:var(--white);font-family:var(--font-body);ove
 .btn:disabled{background:#1c1c1c;border-color:#1c1c1c;color:#666;cursor:not-allowed}
 
 /* ---------- INBOX ---------- */
-.inbox{display:grid;grid-template-columns:330px 1fr;height:calc(100vh - 64px);height:calc(100dvh - 64px)}
+.inbox{display:grid;grid-template-columns:330px 1fr;height:calc(100vh - 64px - 49px);height:calc(100dvh - 64px - 49px)}
 .list{border-right:1px solid var(--line);overflow-y:auto;min-height:0}
 .list-empty,.msgs-empty{padding:50px 24px;text-align:center;color:#555;font-family:var(--font-mono);font-size:12.5px;line-height:1.7}
 .row{
@@ -143,9 +143,35 @@ body{background:var(--black);color:var(--white);font-family:var(--font-body);ove
 .tag.paid{background:#fff;color:#000}
 .tag.unpaid{border:1px solid var(--red);color:var(--red)}
 .flag{color:var(--red);margin-right:5px}
+.nick{font-weight:400;color:var(--grey);font-size:12px;margin-left:7px}
 .conv.none .conv-head,.conv.none .reply,.conv.none .quick,.conv.none .tools{display:none}
 .conv.none .msgs{justify-content:center}
 #back{display:none}
+
+/* ---------- TAB + TOKO ---------- */
+.tabs{display:flex;height:49px;border-bottom:1px solid var(--line)}
+.tab{flex:1;background:none;border:none;border-bottom:2px solid transparent;color:var(--grey);font-family:var(--font-mono);font-size:12.5px;letter-spacing:.08em;cursor:pointer}
+.tab:hover{color:var(--white)}
+.tab.on{color:var(--white);border-bottom-color:var(--red)}
+.shop{overflow-y:auto;height:calc(100vh - 64px - 49px);height:calc(100dvh - 64px - 49px);padding:16px 16px 70px}
+.shop-inner{max-width:640px;margin:0 auto}
+.shopmsg{font-family:var(--font-mono);font-size:12px;color:var(--white);min-height:18px;margin-bottom:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--red);padding:18px 16px;margin-bottom:16px}
+.card h3{font-family:var(--font-display);font-size:20px;text-transform:uppercase;margin-bottom:6px;letter-spacing:.02em}
+.card .hint{font-size:12.5px;color:var(--grey);line-height:1.55;margin-bottom:6px}
+.card .hint b{color:var(--white)}
+.lbl{display:block;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--grey);margin:14px 0 6px}
+.switch{display:flex;align-items:center;gap:10px;padding:12px 0 2px;cursor:pointer;font-size:14.5px}
+.switch input{width:22px;height:22px;accent-color:var(--red)}
+.preview{font-family:var(--font-mono);font-size:12px;color:var(--grey);margin-top:12px;min-height:16px}
+.row-btns{display:flex;gap:10px}
+.row-btns .btn{flex:1}
+.btn.alt{background:transparent;border-color:var(--line);color:var(--grey)}
+.btn.alt:hover{border-color:var(--white);color:var(--white);background:transparent}
+.x-row{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.x-main{flex:1;min-width:0}
+.x-name{font-weight:700;font-size:14px}
+.x-sub{font-size:12px;color:var(--grey);margin-top:3px;word-break:break-word}
 
 @media (max-width:799px){
   .inbox{grid-template-columns:1fr}
@@ -164,6 +190,11 @@ body{background:var(--black);color:var(--white);font-family:var(--font-body);ove
   <button class="tbtn" id="logout" hidden>Keluar</button>
 </div>
 <div class="status" id="status" hidden></div>
+
+<nav class="tabs" id="tabs" hidden>
+  <button type="button" class="tab on" data-tab="chat">💬 CHAT</button>
+  <button type="button" class="tab" data-tab="shop">🛠 TOKO</button>
+</nav>
 
 <!-- LOGIN -->
 <section class="login-wrap" id="loginView">
@@ -199,6 +230,51 @@ body{background:var(--black);color:var(--white);font-family:var(--font-body);ove
       <input id="replyInput" type="text" maxlength="500" placeholder="Balas pembeli…">
       <button type="submit" id="replyBtn">KIRIM</button>
     </form>
+  </div>
+</section>
+
+<!-- TOKO: diskon, pengumuman, menu tambahan -->
+<section class="shop" id="shopView" hidden>
+  <div class="shop-inner">
+    <div class="shopmsg" id="shopMsg"></div>
+
+    <div class="card">
+      <h3>Diskon &amp; Pengumuman</h3>
+      <p class="hint">Diskon berlaku untuk <b>semua menu</b>. Harga di toko otomatis terpotong, ada banner pengumuman di halaman utama, dan bill pembeli ikut memakai harga diskon.</p>
+      <label class="switch"><input type="checkbox" id="discActive"><span>Diskon aktif</span></label>
+      <label class="lbl" for="discPercent">Diskon (%)</label>
+      <input class="field" id="discPercent" type="number" inputmode="numeric" min="0" max="90" placeholder="mis: 20">
+      <label class="lbl" for="discText">Pengumuman (opsional)</label>
+      <input class="field" id="discText" type="text" maxlength="120" placeholder="mis: Diskon akhir tahun, sampai 31 Des!">
+      <div class="preview" id="discPreview"></div>
+      <button class="btn" id="discSave" type="button">Simpan Diskon</button>
+    </div>
+
+    <div class="card">
+      <h3>Tambah Menu</h3>
+      <p class="hint">Menu baru langsung muncul di toko. Isi kategori yang sudah ada (pilih dari daftar) agar masuk ke kategori itu, atau ketik nama baru untuk membuat kategori baru.</p>
+      <form id="menuForm" autocomplete="off">
+        <label class="lbl" for="mCat">Kategori</label>
+        <input class="field" id="mCat" list="catList" type="text" maxlength="30" placeholder="mis: Fighting Style">
+        <datalist id="catList"></datalist>
+        <label class="lbl" for="mName">Nama menu</label>
+        <input class="field" id="mName" type="text" maxlength="60" placeholder="mis: Soul Guitar">
+        <label class="lbl" for="mDesc">Deskripsi (opsional)</label>
+        <input class="field" id="mDesc" type="text" maxlength="120" placeholder="mis: Unlock Soul Guitar">
+        <label class="lbl" for="mPrice">Harga (Rp)</label>
+        <input class="field" id="mPrice" type="number" inputmode="numeric" min="0" placeholder="mis: 25000">
+        <div class="row-btns">
+          <button class="btn" id="mSubmit" type="submit">Tambah Menu</button>
+          <button class="btn alt" id="mCancel" type="button" hidden>Batal</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>Menu Tambahan</h3>
+      <p class="hint">Daftar menu yang kamu tambahkan dari sini. Menu bawaan di <b>index.html</b> tidak muncul di daftar ini.</p>
+      <div id="extraList"></div>
+    </div>
   </div>
 </section>
 
@@ -240,7 +316,7 @@ const QUICK_REPLIES = [
 
 // Fungsi Firebase diisi lewat import dinamis di akhir script
 let initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut;
-let getDatabase, ref, push, set, update, remove, onValue, query, limitToLast, serverTimestamp;
+let getDatabase, ref, push, set, update, remove, onValue, query, limitToLast, serverTimestamp, runTransaction;
 let fbReady = false, fbError = null, app, auth, db;
 
 const g = id => document.getElementById(id);
@@ -262,7 +338,7 @@ let isAdmin = false, chats = [], active = null, msgs = [];
 let labels = {}, filter = "all", labelErr = "";
 let buyerReadAt = 0, lastMarkedA = 0, unsubRead = null;
 const pending = new Set();   // kunci pesan yang sedang dikirim
-let unsubList = null, unsubMsgs = null, unsubLabels = null;
+let unsubList = null, unsubMsgs = null, unsubLabels = null, unsubStore = null;
 
 function stopMsgs(){
   if (unsubMsgs){ unsubMsgs(); unsubMsgs = null; }
@@ -273,6 +349,7 @@ function stopAll(){
   stopMsgs();
   if (unsubList){ unsubList(); unsubList = null; }
   if (unsubLabels){ unsubLabels(); unsubLabels = null; }
+  if (unsubStore){ unsubStore(); unsubStore = null; }
 }
 
 /* ---------- foto: dikecilkan di browser lalu disimpan di database ---------- */
@@ -357,11 +434,61 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
 
 /* ---------- tampilan ---------- */
+let tab = "chat";
+function applyTab(){
+  if (!isAdmin) tab = "chat";
+  g("tabs").hidden = !isAdmin;
+  g("inbox").hidden = !(isAdmin && tab === "chat");
+  g("shopView").hidden = !(isAdmin && tab === "shop");
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+}
+g("tabs").addEventListener("click", e => {
+  const b = e.target.closest(".tab");
+  if (!b) return;
+  tab = b.dataset.tab;
+  applyTab();
+});
 function showApp(on){
   g("loginView").hidden = on;
-  g("inbox").hidden = !on;
   g("logout").hidden = !on;
+  applyTab();
 }
+/* ---------- nama "Customer 1, Customer 2, …" ---------- */
+const numbered = new Set();   // chat yang nomornya sudah diberikan sesi ini
+let assigning = false;
+function custName(c){
+  const L = labels[c.uid] || {};
+  return L.num ? "Customer " + L.num : (c.name || "Pembeli");
+}
+function custFull(c){
+  const L = labels[c.uid] || {};
+  return L.num ? "Customer " + L.num + (c.name ? " · " + c.name : "") : (c.name || "Pembeli");
+}
+function nameOf(uid, fallback){
+  const c = chats.find(x => x.uid === uid);
+  return c ? custFull(c) : fallback;
+}
+// beri nomor urut permanen ke chat yang belum bernomor (yang paling lama dulu)
+async function assignNumbers(){
+  if (assigning || !isAdmin || !fbReady) return;
+  const todo = chats
+    .filter(c => !(labels[c.uid] && labels[c.uid].num) && !numbered.has(c.uid))
+    .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  if (!todo.length) return;
+  assigning = true;
+  try {
+    for (const c of todo){
+      const r = await runTransaction(ref(db, "chatLabels/_counter"), n => (n || 0) + 1);
+      numbered.add(c.uid);
+      await update(ref(db, "chatLabels/" + c.uid), { num: r.snapshot.val() });
+    }
+  } catch (err){
+    console.error(err);
+  } finally {
+    assigning = false;
+  }
+}
+
 const FILTERS = [
   ["all","Semua"], ["unread","Belum dibaca"], ["flag","⚑ Ditandai"], ["unpaid","Belum bayar"], ["paid","Sudah bayar"]
 ];
@@ -392,9 +519,9 @@ function renderList(){
     const L = labels[c.uid] || {};
     return `
     <button class="row ${c.unread ? "unread" : ""} ${active && active.uid === c.uid ? "active" : ""}"
-            data-uid="${esc(c.uid)}" data-name="${esc(c.name || "Pembeli")}">
+            data-uid="${esc(c.uid)}" data-name="${esc(custFull(c))}">
       <div class="r-main">
-        <div class="r-name">${L.flag ? `<span class="flag">⚑</span>` : ""}${esc(c.name || "Pembeli")}${
+        <div class="r-name">${L.flag ? `<span class="flag">⚑</span>` : ""}${esc(custName(c))}${L.num && c.name ? `<span class="nick">${esc(c.name)}</span>` : ""}${
           L.pay === "paid" ? `<span class="tag paid">SUDAH BAYAR</span>` :
           L.pay === "unpaid" ? `<span class="tag unpaid">BELUM BAYAR</span>` : ""}</div>
         <div class="r-last">${esc(c.last || "")}</div>
@@ -421,7 +548,7 @@ function renderConv(){
     box.innerHTML = `<div class="msgs-empty">Pilih percakapan di daftar sebelah kiri.</div>`;
     return;
   }
-  g("convName").textContent = active.name;
+  g("convName").textContent = nameOf(active.uid, active.name);
   renderTools();
   const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   const lastOwn = msgs.map(m => m.from).lastIndexOf("admin");
@@ -450,6 +577,7 @@ function startList(){
     updateTitle();
     renderList();
     setStatus(labelErr);
+    assignNumbers();
   }, err => {
     console.error(err);
     setStatus("Inbox gagal dimuat — cek Rules di Realtime Database.");
@@ -461,6 +589,7 @@ function startList(){
     labelErr = "";
     renderList();
     if (active) renderTools();
+    assignNumbers();
   }, err => {
     console.error(err);
     labelErr = "Label belum bisa dipakai — perbarui Rules database (tambah bagian chatLabels).";
@@ -564,7 +693,7 @@ async function setLabel(uid, obj){
 }
 async function deleteChat(){
   if (!fbReady || !isAdmin || !active) return;
-  if (!confirm("Hapus seluruh percakapan dengan " + active.name + "? Tidak bisa dibatalkan.")) return;
+  if (!confirm("Hapus seluruh percakapan dengan " + nameOf(active.uid, active.name) + "? Tidak bisa dibatalkan.")) return;
   const uid = active.uid;
   try {
     stopMsgs();
@@ -606,6 +735,131 @@ g("replyFile").addEventListener("change", async e => {
   }
 });
 
+/* ---------- TOKO: diskon, pengumuman, menu tambahan ---------- */
+const BASE_CATS = ["Level","Mastery","Fighting Style","Instinct","Belly & Fragment","Bounty","Material","Belt (Dojo)","Race","Upgrade Race","Race V4","Sword / Gun","Awakening","Bundle (Hemat)","Kitsune","Boss Service","Levi Service","Sea Service / Event"];
+const rp = n => "Rp" + Number(n || 0).toLocaleString("id-ID");
+let storeData = {}, discDirty = false, editingKey = null, shopTimer;
+
+function shopMsg(t){
+  const m = g("shopMsg");
+  m.textContent = t;
+  clearTimeout(shopTimer);
+  shopTimer = setTimeout(() => { m.textContent = ""; }, 5000);
+}
+function startStore(){
+  if (unsubStore) unsubStore();
+  unsubStore = onValue(ref(db, "store"), snap => {
+    storeData = snap.val() || {};
+    renderShop();
+  }, err => { console.error(err); shopMsg("Data toko gagal dimuat — perbarui Rules database."); });
+}
+function updateDiscPreview(){
+  const pct = Math.round(Number(g("discPercent").value) || 0);
+  const on = g("discActive").checked && pct > 0 && pct <= 90;
+  g("discPreview").textContent = on
+    ? "Contoh: Godhuman " + rp(28000) + " → " + rp(Math.max(50, Math.round(28000 * (100 - pct) / 100 / 50) * 50)) + " (-" + pct + "%)"
+    : "Diskon nonaktif — pembeli melihat harga normal.";
+}
+function renderShop(){
+  const d = storeData.discount || {};
+  if (!discDirty){
+    g("discActive").checked = d.active === true;
+    g("discPercent").value = d.percent != null ? d.percent : "";
+    g("discText").value = d.text || "";
+  }
+  updateDiscPreview();
+
+  const entries = Object.entries(storeData.menu || {}).map(([key, m]) => ({ key, ...m }));
+  entries.sort((a, b) => String(a.cat).localeCompare(String(b.cat)) || String(a.name).localeCompare(String(b.name)));
+  const cats = [...new Set([...BASE_CATS, ...entries.map(m => m.cat).filter(Boolean)])];
+  g("catList").innerHTML = cats.map(c => `<option value="${esc(c)}"></option>`).join("");
+  g("extraList").innerHTML = entries.length ? entries.map(m => `
+    <div class="x-row">
+      <div class="x-main">
+        <div class="x-name">${esc(m.name)}</div>
+        <div class="x-sub">${esc(m.cat)} · ${rp(m.price)}${m.desc ? " · " + esc(m.desc) : ""}</div>
+      </div>
+      <button type="button" class="tbtn" data-act="edit" data-key="${esc(m.key)}">Ubah</button>
+      <button type="button" class="tbtn" data-act="del" data-key="${esc(m.key)}">Hapus</button>
+    </div>`).join("") : `<div class="list-empty">Belum ada menu tambahan.</div>`;
+}
+
+["discActive", "discPercent", "discText"].forEach(id => {
+  g(id).addEventListener("input", () => { discDirty = true; updateDiscPreview(); });
+  g(id).addEventListener("change", () => { discDirty = true; updateDiscPreview(); });
+});
+g("discSave").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin) return;
+  const raw = g("discPercent").value.trim();
+  const percent = raw === "" ? 0 : Math.round(Number(raw));
+  const active = g("discActive").checked;
+  if (!(percent >= 0 && percent <= 90)){ shopMsg("Diskon harus antara 0 dan 90%."); return; }
+  if (active && percent < 1){ shopMsg("Isi persen diskon dulu (1–90)."); return; }
+  try {
+    await set(ref(db, "store/discount"), { active, percent, text: g("discText").value.trim().slice(0, 120) });
+    discDirty = false;
+    shopMsg(active ? "✓ Diskon " + percent + "% aktif — langsung tampil di toko" : "✓ Diskon dimatikan");
+  } catch (err){
+    console.error(err);
+    shopMsg("Gagal menyimpan — perbarui Rules database.");
+  }
+});
+
+function resetMenuForm(){
+  editingKey = null;
+  g("menuForm").reset();
+  g("mSubmit").textContent = "Tambah Menu";
+  g("mCancel").hidden = true;
+}
+g("mCancel").addEventListener("click", resetMenuForm);
+g("menuForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!fbReady || !isAdmin) return;
+  const cat = g("mCat").value.trim().slice(0, 30);
+  const name = g("mName").value.trim().slice(0, 60);
+  const desc = g("mDesc").value.trim().slice(0, 120);
+  const rawPrice = g("mPrice").value.trim();
+  const price = Math.round(Number(rawPrice));
+  if (!cat || !name){ shopMsg("Isi kategori dan nama menu."); return; }
+  if (rawPrice === "" || !isFinite(price) || price < 0){ shopMsg("Isi harga dengan angka, contoh: 25000"); return; }
+  const data = { cat, name, desc, price };
+  const wasEdit = !!editingKey;
+  try {
+    if (editingKey) await set(ref(db, "store/menu/" + editingKey), data);
+    else await set(push(ref(db, "store/menu")), data);
+    resetMenuForm();
+    shopMsg(wasEdit ? "✓ Menu diperbarui" : "✓ Menu ditambahkan — langsung tampil di toko");
+  } catch (err){
+    console.error(err);
+    shopMsg("Gagal menyimpan — perbarui Rules database.");
+  }
+});
+g("extraList").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act]");
+  if (!b || !fbReady || !isAdmin) return;
+  const key = b.dataset.key;
+  const m = (storeData.menu || {})[key];
+  if (!m) return;
+  if (b.dataset.act === "edit"){
+    editingKey = key;
+    g("mCat").value = m.cat || ""; g("mName").value = m.name || "";
+    g("mDesc").value = m.desc || ""; g("mPrice").value = m.price != null ? m.price : "";
+    g("mSubmit").textContent = "Simpan Perubahan";
+    g("mCancel").hidden = false;
+    g("menuForm").scrollIntoView({ behavior: "smooth", block: "center" });
+  } else if (b.dataset.act === "del"){
+    if (!confirm('Hapus menu "' + m.name + '" dari toko?')) return;
+    try {
+      await remove(ref(db, "store/menu/" + key));
+      if (editingKey === key) resetMenuForm();
+      shopMsg("✓ Menu dihapus");
+    } catch (err){
+      console.error(err);
+      shopMsg("Gagal menghapus menu.");
+    }
+  }
+});
+
 /* ---------- login / logout ---------- */
 g("loginForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -639,10 +893,10 @@ function startAuthWatch(){
   onAuthStateChanged(auth, u => {
     isAdmin = !!u && !u.isAnonymous && u.email === ADMIN_EMAIL;
     stopAll();
-    active = null; msgs = []; chats = []; labels = {}; labelErr = "";
+    active = null; msgs = []; chats = []; labels = {}; labelErr = ""; numbered.clear();
     updateTitle();
     showApp(isAdmin);
-    if (isAdmin){ renderList(); renderConv(); startList(); }
+    if (isAdmin){ renderList(); renderConv(); startList(); startStore(); }
   });
 }
 
@@ -656,7 +910,7 @@ try {
   ]);
   ({ initializeApp } = A1);
   ({ getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = A2);
-  ({ getDatabase, ref, push, set, update, remove, onValue, query, limitToLast, serverTimestamp } = A3);
+  ({ getDatabase, ref, push, set, update, remove, onValue, query, limitToLast, serverTimestamp, runTransaction } = A3);
   app  = initializeApp(firebaseConfig);
   auth = getAuth(app);
   db   = getDatabase(app);
