@@ -226,6 +226,14 @@ footer .admin-link:hover{color:var(--red)}
 
 .empty-state{padding:70px 30px;text-align:center;color:#555;font-family:var(--font-mono);font-size:13px;line-height:1.7}
 
+/* ---------- PROMO / DISKON ---------- */
+.promo{display:flex;align-items:center;gap:14px;padding:14px 20px;background:#12060a;border-bottom:1px solid var(--line);border-left:4px solid var(--red)}
+.promo-pct{font-family:var(--font-display);font-size:40px;line-height:1;color:var(--red);white-space:nowrap}
+.promo-body{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px;line-height:1.4;word-break:break-word}
+.promo-body b{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.22em;color:var(--grey);font-weight:700}
+.was{color:#666;font-weight:400;font-size:12px;margin-right:6px;text-decoration:line-through}
+.off{background:var(--red);color:#fff;font-size:10.5px;padding:2px 6px;margin-left:6px;font-weight:700;letter-spacing:.04em;vertical-align:middle}
+
 /* ---------- REVIEW PESANAN (langkah sebelum bill) ---------- */
 .review-hint{font-size:12px;color:var(--grey);margin:-8px 0 6px;line-height:1.5}
 .rv-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line-soft)}
@@ -299,6 +307,14 @@ footer .admin-link:hover{color:var(--red)}
 .chat-form input::placeholder{color:#555}
 .chat-form button{background:var(--red);border:none;color:#fff;font-family:var(--font-mono);font-weight:700;font-size:13px;letter-spacing:.08em;padding:0 20px;cursor:pointer}
 .chat-form button:disabled{background:#1c1c1c;color:#666}
+[hidden]{display:none!important}
+.codebar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);font-family:var(--font-mono);font-size:11px;color:var(--grey)}
+.codebar b{color:var(--white);letter-spacing:.08em}
+.codebar button{background:none;border:1px solid var(--line);color:var(--grey);font-family:var(--font-mono);font-size:11px;padding:6px 10px;cursor:pointer}
+.codebar button:hover{border-color:var(--red);color:var(--white)}
+.recover{padding:0 20px 22px;display:flex;flex-direction:column;gap:10px}
+.linkbtn{background:none;border:none;color:var(--grey);font-family:var(--font-mono);font-size:11.5px;text-decoration:underline;cursor:pointer;padding:6px 0;text-align:left}
+.linkbtn:hover{color:var(--white)}
 .chat-form .attach{background:var(--black);border:none;border-right:1px solid var(--line);color:var(--white);font-size:18px;letter-spacing:0;padding:0 14px}
 .chat-form .attach:disabled{opacity:.4}
 .bubble.has-img{padding:4px}
@@ -370,6 +386,12 @@ footer .admin-link:hover{color:var(--red)}
     </div>
     <p class="note-nego">Harga di atas <b>20k bisa nego</b> yaa (nego santai tapi masuk akal 😆) — pilih menu di bawah, total dihitung otomatis. Mau tanya-tanya dulu? Pakai tombol <b>CHAT</b> (tanpa daftar).</p>
   </header>
+
+  <!-- ================= PENGUMUMAN DISKON (diatur dari admin) ================= -->
+  <div class="promo" id="promo" hidden>
+    <div class="promo-pct" id="promoPct"></div>
+    <div class="promo-body"><b>PROMO</b><span id="promoText"></span></div>
+  </div>
 
   <!-- ================= MARQUEE ================= -->
   <div class="marquee" aria-hidden="true">
@@ -474,10 +496,21 @@ footer .admin-link:hover{color:var(--red)}
       <input class="field" id="nameInput" type="text" maxlength="20" placeholder="Nama panggilan (mis: Rafi)" autocomplete="nickname">
       <button class="btn btn-red" type="submit">Mulai Chat</button>
     </form>
+    <div class="recover">
+      <button type="button" class="linkbtn" id="recoverToggle">Sudah pernah chat? Buka dengan kode chat</button>
+      <form id="recoverForm" hidden autocomplete="off">
+        <input class="field" id="recoverInput" type="text" maxlength="14" placeholder="XXXX-XXXX-XXXX" autocapitalize="characters" spellcheck="false">
+        <button class="btn btn-red" type="submit" style="margin-top:10px;width:100%">Buka Chat</button>
+      </form>
+    </div>
   </div>
 
   <!-- Pembeli: ruang chat -->
   <div class="chat-view" id="vBuyer">
+    <div class="codebar">
+      <span>Kode chat: <b id="codeVal"></b></span>
+      <button type="button" id="codeCopy">Salin</button>
+    </div>
     <div class="chat-msgs" id="buyerMsgs"></div>
     <form class="chat-form" id="buyerForm" autocomplete="off">
       <button type="button" class="attach" id="buyerAttach" aria-label="Kirim foto">📷</button>
@@ -682,8 +715,35 @@ const MENU = [
    ============================================================ */
 
 // Beri ID unik tiap item: "indexKategori-indexItem"
-const ITEMS = [];
-MENU.forEach((c, ci) => c.items.forEach((it, ii) => ITEMS.push({ ...it, cat: c.cat, id: ci + "-" + ii })));
+/* ---------- Katalog dinamis: menu bawaan + menu tambahan dari admin + diskon ---------- */
+let EXTRA = [];                                   // menu tambahan (dari admin, lewat Firebase)
+let DISCOUNT = { active: false, percent: 0, text: "" };
+let CATALOG = [];                                 // [{ cat, items:[{ name, desc, base, price, id }] }]
+let ITEMS = [];                                   // daftar datar semua menu
+const escH = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function discPct(){ return DISCOUNT.active ? DISCOUNT.percent : 0; }
+function applyDisc(p){
+  const pct = discPct();
+  if (!pct) return p;
+  return Math.max(50, Math.round(p * (100 - pct) / 100 / 50) * 50);   // dibulatkan ke Rp50
+}
+function rebuildCatalog(){
+  const cats = [], byName = new Map();
+  const slot = name => {
+    const k = name.trim().toLowerCase();
+    if (!byName.has(k)){ const c = { cat: name.trim(), items: [] }; byName.set(k, c); cats.push(c); }
+    return byName.get(k);
+  };
+  MENU.forEach((c, ci) => {
+    const t = slot(c.cat);
+    c.items.forEach((it, ii) => t.items.push({ name: it.name, desc: it.desc || "", base: it.price, id: ci + "-" + ii }));
+  });
+  EXTRA.forEach(m => slot(m.cat).items.push({ name: m.name, desc: m.desc, base: m.price, id: "x-" + m.key }));
+  cats.forEach(c => c.items.forEach(it => { it.price = applyDisc(it.base); }));
+  CATALOG = cats;
+  ITEMS = cats.flatMap(c => c.items.map(it => ({ ...it, cat: c.cat })));
+  if (activeCat !== "Semua" && !cats.some(c => c.cat === activeCat)) activeCat = "Semua";
+}
 
 const cart = new Map(); // id -> qty
 let activeCat = "Semua";
@@ -704,47 +764,56 @@ function toast(msg){
 }
 
 /* ---------- Marquee ---------- */
-(function(){
-  const txt = "JOKI BLOX FRUITS BY VINCE ✦ AMAN ✦ FAST ✦ NO CHEAT ✦ BISA PARSIAL ✦ HARGA JELAS ✦ ";
+function renderMarquee(){
+  const promo = discPct() ? "🔥 DISKON " + discPct() + "% SEMUA MENU ✦ " : "";
+  const txt = promo + "JOKI BLOX FRUITS BY VINCE ✦ AMAN ✦ FAST ✦ NO CHEAT ✦ BISA PARSIAL ✦ HARGA JELAS ✦ ";
   $("#marquee").innerHTML = ("<span>" + txt + "</span>").repeat(4);
-})();
+}
+function renderPromo(){
+  const box = $("#promo"), pct = discPct();
+  box.hidden = !pct;
+  if (!pct) return;
+  $("#promoPct").textContent = pct + "%";
+  $("#promoText").textContent = DISCOUNT.text || "Diskon semua menu — harga sudah otomatis terpotong";
+}
 
 /* ---------- Render chip kategori ---------- */
 function renderCats(){
-  const cats = ["Semua", ...MENU.map(c => c.cat)];
+  const cats = ["Semua", ...CATALOG.map(c => c.cat)];
   $("#cats").innerHTML = cats.map(c =>
-    `<button class="cat-chip ${c === activeCat ? "active" : ""}" data-cat="${c}">${c}</button>`
+    `<button class="cat-chip ${c === activeCat ? "active" : ""}" data-cat="${escH(c)}">${escH(c)}</button>`
   ).join("");
 }
 
 /* ---------- Render menu ---------- */
 function renderMenu(){
   const kw = keyword.trim().toLowerCase();
+  const pct = discPct();
   let html = "";
-  MENU.forEach((c, ci) => {
+  CATALOG.forEach(c => {
     if (activeCat !== "Semua" && c.cat !== activeCat) return;
     const visible = c.items.filter(it =>
-      !kw || it.name.toLowerCase().includes(kw) || (it.desc || "").toLowerCase().includes(kw)
+      !kw || it.name.toLowerCase().includes(kw) || it.desc.toLowerCase().includes(kw)
     );
     if (!visible.length) return;
-    html += `<section class="cat-block"><div class="cat-title">${c.cat}</div>`;
+    html += `<section class="cat-block"><div class="cat-title">${escH(c.cat)}</div>`;
     visible.forEach(it => {
-      const id = ci + "-" + MENU[ci].items.indexOf(it);
+      const id = it.id;
       const qty = cart.get(id) || 0;
       html += `
       <div class="item ${qty ? "in-cart" : ""}">
         <div class="item-info">
-          <div class="item-name">${it.name}</div>
-          ${it.desc ? `<div class="item-desc">${it.desc}</div>` : ""}
-          <div class="item-price">${rupiah(it.price)}</div>
+          <div class="item-name">${escH(it.name)}</div>
+          ${it.desc ? `<div class="item-desc">${escH(it.desc)}</div>` : ""}
+          <div class="item-price">${pct ? `<span class="was">${rupiah(it.base)}</span>${rupiah(it.price)}<span class="off">-${pct}%</span>` : rupiah(it.price)}</div>
         </div>
         ${qty ? `
           <div class="stepper">
-            <button class="step-btn" data-act="dec" data-id="${id}" aria-label="Kurangi">−</button>
+            <button class="step-btn" data-act="dec" data-id="${escH(id)}" aria-label="Kurangi">−</button>
             <span class="step-qty">${qty}</span>
-            <button class="step-btn" data-act="inc" data-id="${id}" aria-label="Tambah">+</button>
+            <button class="step-btn" data-act="inc" data-id="${escH(id)}" aria-label="Tambah">+</button>
           </div>`
-        : `<button class="add-btn" data-act="inc" data-id="${id}" aria-label="Tambah ${it.name}">+</button>`}
+        : `<button class="add-btn" data-act="inc" data-id="${escH(id)}" aria-label="Tambah ${escH(it.name)}">+</button>`}
       </div>`;
     });
     html += `</section>`;
@@ -754,13 +823,16 @@ function renderMenu(){
 
 /* ---------- Keranjang ---------- */
 function cartEntries(){
-  return [...cart.entries()].map(([id, qty]) => ({ item: ITEMS.find(i => i.id === id), qty }));
+  return [...cart.entries()].map(([id, qty]) => ({ item: ITEMS.find(i => i.id === id), qty })).filter(e => e.item);
 }
 function cartTotal(){
   return cartEntries().reduce((s, e) => s + e.item.price * e.qty, 0);
 }
+function cartSaved(){
+  return cartEntries().reduce((s, e) => s + (e.item.base - e.item.price) * e.qty, 0);
+}
 function cartCount(){
-  return [...cart.values()].reduce((s, q) => s + q, 0);
+  return cartEntries().reduce((s, e) => s + e.qty, 0);
 }
 function updateCartBar(){
   const n = cartCount();
@@ -807,6 +879,7 @@ function buildBillText(){
     lines.push("│ " + (i + 1) + ". " + e.item.name + qty + " | " + rupiah(e.item.price * e.qty));
   });
   lines.push("╰────────────────────");
+  if (discPct()) lines.push("🏷️ Diskon " + discPct() + "% sudah dipotong (hemat " + rupiah(cartSaved()) + ")");
   lines.push("");
   lines.push("╔════════════════════╗");
   lines.push("║ 💰 TOTAL: " + rupiah(cartTotal()));
@@ -839,7 +912,7 @@ function renderReview(){
     $("#reviewList").innerHTML = entries.map(e => `
       <div class="rv-row">
         <div class="rv-info">
-          <div class="rv-name">${e.item.name}</div>
+          <div class="rv-name">${escH(e.item.name)}</div>
           <div class="rv-price">${rupiah(e.item.price)} / item</div>
         </div>
         <div class="stepper">
@@ -879,6 +952,7 @@ function buildChatBillText(){
   cartEntries().forEach((e, i) => {
     lines.push((i + 1) + ". " + e.item.name + (e.qty > 1 ? " x" + e.qty : "") + " — " + rupiah(e.item.price * e.qty));
   });
+  if (discPct()) lines.push("🏷️ Diskon " + discPct() + "% sudah dipotong (hemat " + rupiah(cartSaved()) + ")");
   lines.push("💰 TOTAL: " + rupiah(cartTotal()));
   return lines.join("\n");
 }
@@ -939,10 +1013,34 @@ $("#btnNew").addEventListener("click", () => {
   toast("Pesanan direset — silakan pilih lagi");
 });
 
+/* ---------- Data toko dari admin (diskon + menu tambahan) ---------- */
+function refreshAll(){
+  rebuildCatalog();
+  renderMarquee();
+  renderPromo();
+  renderCats();
+  renderMenu();
+  updateCartBar();
+  if ($("#overlay").classList.contains("open") && $("#reviewView").style.display !== "none") renderReview();
+}
+function applyStore(v){
+  const d = (v && v.discount) || {};
+  DISCOUNT = {
+    active: d.active === true,
+    percent: Math.min(90, Math.max(0, Math.round(Number(d.percent) || 0))),
+    text: String(d.text || "").slice(0, 120)
+  };
+  EXTRA = Object.entries((v && v.menu) || {})
+    .map(([key, m]) => ({
+      key, cat: String((m && m.cat) || "").trim(), name: String((m && m.name) || "").trim(),
+      desc: String((m && m.desc) || ""), price: Math.max(0, Math.round(Number(m && m.price) || 0))
+    }))
+    .filter(m => m.cat && m.name);
+  refreshAll();
+}
+
 /* ---------- Init ---------- */
-renderCats();
-renderMenu();
-updateCartBar();
+refreshAll();
 </script>
 
 <!-- ============================================================
@@ -964,7 +1062,7 @@ const firebaseConfig = {
 // Fungsi Firebase diisi lewat import dinamis di akhir script,
 // supaya tombol chat tetap hidup walau Firebase gagal dimuat.
 let initializeApp, getAuth, onAuthStateChanged, signInAnonymously;
-let getDatabase, ref, push, set, update, onValue, query, limitToLast, serverTimestamp;
+let getDatabase, ref, push, set, update, get, onValue, query, limitToLast, serverTimestamp;
 let fbReady = false, fbError = null, app, auth, db;
 
 const g   = id => document.getElementById(id);
@@ -984,7 +1082,22 @@ function needFb(){
 
 /* ---------- state ---------- */
 let user = null, panelOpen = false;
-let buyerName = localStorage.getItem("vbs_name") || "";
+
+/* ---------- kode chat: identitas pembeli yang tetap (tidak hilang walau sesi login berganti) ---------- */
+const CID_RE = /^[A-HJ-NP-Z2-9]{12}$/;
+function newCid(){
+  const alpha = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const a = new Uint8Array(12);
+  crypto.getRandomValues(a);
+  return Array.from(a, x => alpha[x % 32]).join("");
+}
+function store(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+function load(k){ try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+let cid = "";
+cid = load("vbs_cid").toUpperCase();
+if (!CID_RE.test(cid)){ cid = newCid(); store("vbs_cid", cid); }
+const showCid = c => c.replace(/(.{4})(?=.)/g, "$1-");
+let buyerName = load("vbs_name");
 let unsubMsgs = null, buyerMsgs = [];
 let adminReadAt = 0, lastMarked = 0, unsubRead = null;
 const pending = new Set();   // kunci pesan yang sedang dikirim
@@ -1102,6 +1215,7 @@ function paint(box, html){
 }
 function renderPanel(){
   g("chatTitle").textContent = "Chat Vince";
+  g("codeVal").textContent = showCid(cid);
   g("chatSub").textContent = "Tanpa daftar · balasan menyusul";
   if (!buyerName) showView("vName");
   else { showView("vBuyer"); paint("buyerMsgs", msgHTML(buyerMsgs)); }
@@ -1112,7 +1226,7 @@ function renderPanel(){
   }
 }
 function replyCount(){ return buyerMsgs.filter(m => m.from === "admin").length; }
-function markSeen(){ localStorage.setItem(seenKey, String(replyCount())); setDot(0); }
+function markSeen(){ store(seenKey, String(replyCount())); setDot(0); }
 
 function openPanel(){
   panelOpen = true;
@@ -1133,13 +1247,13 @@ g("chatClose").addEventListener("click", closePanel);
 function startBuyerChat(){
   if (!fbReady || !user || !buyerName) return;
   stopMsgs();
-  const uid = user.uid;
+  const uid = cid;
   const q = query(ref(db, "messages/" + uid), limitToLast(60));
   unsubMsgs = onValue(q, snap => {
     const arr = []; snap.forEach(c => { arr.push({ key: c.key, ...c.val() }); });
     buyerMsgs = arr;
     if (panelOpen){ markSeen(); renderPanel(); markRead(); }
-    else setDot(Math.max(0, replyCount() - Number(localStorage.getItem(seenKey) || 0)));
+    else setDot(Math.max(0, replyCount() - Number(load(seenKey) || 0)));
   }, err => console.error("chat:", err));
   // kapan Vince terakhir membaca (untuk tanda ✓✓)
   unsubRead = onValue(ref(db, "readState/" + uid), snap => {
@@ -1155,12 +1269,12 @@ function markRead(){
   const newest = ts.length ? Math.max(...ts) : 0;
   if (newest > lastMarked){
     lastMarked = newest;
-    set(ref(db, "readState/" + user.uid + "/buyer"), serverTimestamp()).catch(() => {});
+    set(ref(db, "readState/" + cid + "/buyer"), serverTimestamp()).catch(() => {});
   }
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) markRead(); });
 async function ensureAnon(){
-  if (!user){ await signInAnonymously(auth); }
+  if (!auth.currentUser){ await signInAnonymously(auth); }
   user = auth.currentUser;
 }
 
@@ -1168,7 +1282,7 @@ async function ensureAnon(){
 async function sendBuyerPayload(payload, preview){
   await ensureAnon();
   if (!unsubMsgs) startBuyerChat();
-  const uid = user.uid;
+  const uid = cid;
   const r = push(ref(db, "messages/" + uid));
   pending.add(r.key);
   try {
@@ -1249,7 +1363,7 @@ g("nameForm").addEventListener("submit", async e => {
   try { await ensureAnon(); }
   catch (err){ console.error(err); say("Chat belum aktif — coba lagi nanti"); return; }
   buyerName = n;
-  localStorage.setItem("vbs_name", n);
+  store("vbs_name", n);
   startBuyerChat();
   renderPanel();
   setTimeout(() => g("buyerInput").focus(), 50);
@@ -1276,13 +1390,52 @@ g("buyerForm").addEventListener("submit", async e => {
 });
 
 /* ---------- status login (anonim otomatis) ---------- */
+g("codeCopy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(showCid(cid)); say("✓ Kode chat tersalin"); }
+  catch (e) { say("Kode: " + showCid(cid)); }
+});
+g("recoverToggle").addEventListener("click", () => {
+  const f = g("recoverForm");
+  f.hidden = !f.hidden;
+  if (!f.hidden) g("recoverInput").focus();
+});
+g("recoverForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (needFb()) return;
+  const code = g("recoverInput").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!CID_RE.test(code)){ say("Kode tidak valid"); return; }
+  try {
+    await ensureAnon();
+    const snap = await get(ref(db, "chatMeta/" + code));
+    if (!snap.exists()){ say("Kode tidak ditemukan"); return; }
+    cid = code; store("vbs_cid", cid);
+    buyerName = String((snap.val() && snap.val().name) || "Pembeli").slice(0, 20);
+    store("vbs_name", buyerName);
+    lastMarked = 0;
+    startBuyerChat();
+    renderPanel();
+    say("✓ Chat dibuka kembali");
+  } catch (err){
+    console.error(err);
+    say("Gagal membuka chat — coba lagi");
+  }
+});
+
 function startAuthWatch(){
   onAuthStateChanged(auth, u => {
-    user = (u && u.isAnonymous) ? u : null;   // sesi admin di browser yang sama diabaikan
+    user = u || null;
     stopMsgs(); buyerMsgs = []; setDot(0);
+    if (!u && buyerName) signInAnonymously(auth).catch(() => {});   // pulihkan sesi, chat tetap sama (pakai kode chat)
     if (user && buyerName) startBuyerChat();
     if (panelOpen) renderPanel();
   });
+}
+
+/* ---------- data toko (diskon & menu tambahan), bisa dibaca tanpa login ---------- */
+function startStoreWatch(){
+  onValue(ref(db, "store"), snap => {
+    if (typeof window.applyStore === "function") window.applyStore(snap.val() || {});
+  }, err => console.error("store:", err));
 }
 
 /* ---------- sambungkan ke Firebase ---------- */
@@ -1295,12 +1448,13 @@ try {
   ]);
   ({ initializeApp } = A1);
   ({ getAuth, onAuthStateChanged, signInAnonymously } = A2);
-  ({ getDatabase, ref, push, set, update, onValue, query, limitToLast, serverTimestamp } = A3);
+  ({ getDatabase, ref, push, set, update, get, onValue, query, limitToLast, serverTimestamp } = A3);
   app  = initializeApp(firebaseConfig);
   auth = getAuth(app);
   db   = getDatabase(app);
   fbReady = true;
   startAuthWatch();
+  startStoreWatch();
 } catch (err){
   fbError = err;
   console.error("Firebase gagal dimuat:", err);
