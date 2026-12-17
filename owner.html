@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#050505">
+<title>Owner — Vince BloxStore</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23e30613'/><text x='50' y='68' font-size='60' text-anchor='middle' fill='white' font-family='Arial Black'>V</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --black:#050505; --panel:#0d0d0d; --line:#242424; --line-soft:#1a1a1a;
+  --red:#e30613; --red-deep:#8f0410; --white:#fff; --grey:#8f8f8f; --green:#2ecc71;
+  --font-display:'Anton','Arial Black',sans-serif;
+  --font-body:'Space Grotesk',-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono','Courier New',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{background:var(--black);color:var(--white);font-family:var(--font-body);min-height:100vh;overscroll-behavior-y:none}
+::selection{background:var(--red);color:#fff}
+
+.top{height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 18px;border-bottom:1px solid var(--line)}
+.brand{font-family:var(--font-display);font-size:22px;text-transform:uppercase;letter-spacing:.02em}
+.brand span{color:var(--red);margin-left:6px}
+.tbtn{background:none;border:1px solid var(--line);color:var(--grey);height:38px;padding:0 14px;font-family:var(--font-mono);font-size:12px;cursor:pointer}
+.tbtn:hover{border-color:var(--red);color:var(--white)}
+.status{padding:10px 18px;font-family:var(--font-mono);font-size:12px;color:var(--red);border-bottom:1px solid var(--line)}
+
+/* login */
+.login-wrap{display:flex;justify-content:center;padding:48px 18px}
+.card{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--red);padding:18px 16px;margin-bottom:16px}
+.login-card{width:100%;max-width:380px;padding:26px 20px}
+.card h2,.card h3{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.02em}
+.card h2{font-size:24px;margin-bottom:6px}
+.card h3{font-size:20px;margin-bottom:6px}
+.card .hint{font-size:12.5px;color:var(--grey);line-height:1.55;margin-bottom:6px}
+.card .hint b{color:var(--white)}
+.fields{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.field{width:100%;background:var(--black);border:1px solid var(--line);color:var(--white);font-family:var(--font-mono);font-size:14px;padding:14px;outline:none;border-radius:0}
+.field:focus{border-color:var(--red)}
+.field::placeholder{color:#555}
+select.field{appearance:auto}
+.form-err{color:var(--red);font-family:var(--font-mono);font-size:12px;min-height:16px}
+.btn{width:100%;min-height:54px;margin-top:14px;background:var(--red);color:#fff;border:1px solid var(--red);cursor:pointer;font-family:var(--font-body);font-weight:700;font-size:14.5px;letter-spacing:.06em;text-transform:uppercase}
+.btn:hover{background:var(--red-deep)}
+.btn:disabled{background:#1c1c1c;border-color:#1c1c1c;color:#666;cursor:not-allowed}
+.btn.alt{background:transparent;border-color:var(--line);color:var(--grey)}
+.btn.alt:hover{border-color:var(--white);color:var(--white)}
+.lbl{display:block;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--grey);margin:14px 0 6px}
+.switch{display:flex;align-items:center;gap:10px;padding:12px 0 2px;cursor:pointer;font-size:14.5px}
+.switch input{width:22px;height:22px;accent-color:var(--red)}
+
+/* tab */
+.tabs{display:flex;height:49px;border-bottom:1px solid var(--line)}
+.tab{position:relative;flex:1;background:none;border:none;border-bottom:2px solid transparent;color:var(--grey);font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;cursor:pointer}
+.tab:hover{color:var(--white)}
+.tab.on{color:var(--white);border-bottom-color:var(--red)}
+.tab-dot{display:inline-block;margin-left:6px;min-width:16px;height:16px;border-radius:8px;padding:0 4px;background:var(--red);color:#fff;font-size:10px;line-height:16px;vertical-align:middle}
+
+.main{max-width:640px;margin:0 auto;padding:16px 16px 70px}
+.note{font-family:var(--font-mono);font-size:12px;color:var(--white);min-height:18px;margin-bottom:10px}
+.x-row{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.x-main{flex:1;min-width:0}
+.x-name{font-weight:700;font-size:14px}
+.x-sub{font-size:12px;color:var(--grey);margin-top:3px;word-break:break-word}
+.nick{font-weight:400;color:var(--grey);font-size:12px;margin-left:7px}
+.list-empty{padding:28px 10px;text-align:center;color:#555;font-family:var(--font-mono);font-size:12.5px;line-height:1.7}
+
+/* tim */
+.pane{max-width:640px;margin:0 auto}
+.member{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line-soft);color:var(--white);padding:15px 18px;font-family:var(--font-body)}
+button.member{cursor:pointer}
+button.member:hover{background:#0a0a0a}
+.member.unread{box-shadow:inset 3px 0 0 var(--red);background:#12060a}
+.member.dim{opacity:.55}
+.dot{width:10px;height:10px;border-radius:50%;background:#444;flex:none}
+.dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(46,204,113,.18)}
+.m-main{flex:1;min-width:0}
+.m-name{font-weight:700;font-size:14.5px}
+.m-sub{font-family:var(--font-mono);font-size:11px;color:var(--grey);margin-top:3px}
+.m-sub.on{color:var(--green)}
+.m-badge{background:var(--red);color:#fff;font-family:var(--font-mono);font-size:10px;font-weight:700;padding:3px 6px}
+.m-go{color:var(--grey);font-family:var(--font-mono);font-size:12px}
+.team-hint{padding:14px 18px;font-size:12px;color:var(--grey);line-height:1.55;border-bottom:1px solid var(--line)}
+
+/* dm */
+.dm{display:flex;flex-direction:column;height:calc(100vh - 64px - 49px);height:calc(100dvh - 64px - 49px)}
+.dm-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);min-height:62px}
+.dm-name{flex:1;min-width:0;font-weight:700;font-size:15px}
+.dm-name small{display:block;font-family:var(--font-mono);font-weight:400;font-size:10.5px;color:var(--grey);margin-top:2px}
+.msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.msgs-empty{margin:auto;text-align:center;color:#555;font-family:var(--font-mono);font-size:12.5px;line-height:1.7;padding:20px}
+.msg{display:flex;flex-direction:column;max-width:82%}
+.msg.me{align-self:flex-end;align-items:flex-end}
+.msg.them{align-self:flex-start;align-items:flex-start}
+.bubble{padding:10px 13px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.msg.me .bubble{background:var(--red);color:#fff}
+.msg.them .bubble{background:#fff;color:#000}
+.mt{font-family:var(--font-mono);font-size:10px;color:#666;margin-top:4px}
+.reply{display:flex;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.reply input{flex:1;min-width:0;background:var(--black);border:none;color:var(--white);font-family:var(--font-body);font-size:15px;padding:17px 16px;outline:none;border-radius:0}
+.reply input::placeholder{color:#555}
+.reply button{background:var(--red);border:none;color:#fff;font-family:var(--font-mono);font-weight:700;font-size:13px;letter-spacing:.08em;padding:0 22px;cursor:pointer}
+.reply button:disabled{background:#1c1c1c;color:#666}
+
+/* aktivitas */
+.act-tools{display:flex;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);align-items:center}
+.act-tools select{flex:1}
+.act-row{display:flex;gap:12px;padding:13px 18px;border-bottom:1px solid var(--line-soft);align-items:flex-start}
+.act-who{flex:none;width:96px;font-weight:700;font-size:13px;word-break:break-word}
+.act-text{flex:1;min-width:0;font-size:13px;line-height:1.45;word-break:break-word}
+.act-time{flex:none;font-family:var(--font-mono);font-size:10.5px;color:#666;text-align:right;max-width:90px}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand">Vince BloxStore<span>OWNER</span></div>
+  <button class="tbtn" id="logout" hidden>Keluar</button>
+</div>
+<div class="status" id="status" hidden></div>
+
+<!-- LOGIN OWNER -->
+<section class="login-wrap" id="loginView">
+  <form class="card login-card" id="loginForm" autocomplete="on">
+    <h2>Login Owner</h2>
+    <p class="hint">Khusus pemilik toko untuk memantau dan mengelola tim admin.</p>
+    <div class="fields">
+      <input class="field" id="user" type="text" placeholder="Username" autocomplete="username" autocapitalize="off" spellcheck="false">
+      <input class="field" id="pass" type="password" placeholder="Password" autocomplete="current-password">
+      <div class="form-err" id="err"></div>
+    </div>
+    <button class="btn" id="submit" type="submit">Masuk</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <nav class="tabs" id="tabs">
+    <button type="button" class="tab on" data-tab="team">👥 TIM<span class="tab-dot" id="teamDot" hidden></span></button>
+    <button type="button" class="tab" data-tab="act">📋 AKTIVITAS</button>
+    <button type="button" class="tab" data-tab="acct">⚙ AKUN</button>
+  </nav>
+
+  <!-- TIM: status online + chat dengan admin -->
+  <section class="pane" id="teamView">
+    <div id="teamList"></div>
+    <div class="dm" id="dmPane" hidden>
+      <div class="dm-head">
+        <button class="tbtn" id="dmBack" type="button" aria-label="Kembali">←</button>
+        <div class="dm-name" id="dmName"></div>
+      </div>
+      <div class="msgs" id="dmMsgs"></div>
+      <form class="reply" id="dmForm" autocomplete="off">
+        <input id="dmInput" type="text" maxlength="500" placeholder="Tulis pesan ke admin…">
+        <button type="submit" id="dmBtn">KIRIM</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- AKTIVITAS -->
+  <section class="pane" id="actView" hidden>
+    <div class="act-tools">
+      <select class="field" id="actFilter"></select>
+      <button class="tbtn" id="actClear" type="button">Bersihkan</button>
+    </div>
+    <div id="actList"></div>
+  </section>
+
+  <!-- AKUN ADMIN -->
+  <section class="main" id="acctView" hidden>
+    <div class="note" id="note"></div>
+
+    <div class="card">
+      <h3>Buat Akun Admin</h3>
+      <p class="hint">Akun admin bisa membalas chat, memberi label, mengatur diskon, dan mengelola menu di <b>admin.html</b>. Admin tidak bisa membuat atau mencabut admin lain. Username: huruf kecil, angka, titik, strip; 3–20 karakter.</p>
+      <form id="admForm" autocomplete="off">
+        <label class="lbl" for="aUser">Username</label>
+        <input class="field" id="aUser" type="text" maxlength="20" placeholder="mis: kasir1" autocapitalize="off" spellcheck="false">
+        <label class="lbl" for="aPass">Password (minimal 8 karakter)</label>
+        <input class="field" id="aPass" type="password" maxlength="60" placeholder="password untuk admin baru" autocomplete="new-password">
+        <label class="switch"><input type="checkbox" id="aShow"><span>Tampilkan password</span></label>
+        <button class="btn" id="aSubmit" type="submit">Buat Akun Admin</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>Daftar Admin</h3>
+      <div id="admList"></div>
+      <p class="hint" style="margin-top:12px"><b>Cabut akses</b> membuat akun itu tidak bisa lagi memakai halaman admin dan chat. Akunnya sendiri masih tercatat di Firebase (Authentication → Users) dan tidak berbahaya. Kalau mau dihapus total, hapus di sana.</p>
+    </div>
+  </section>
+</div>
+
+<script type="module">
+const firebaseConfig = {
+  apiKey: "AIzaSyD_zGB5DTVXnR93aKr4mVaIQEQNakufDmE",
+  authDomain: "joki-vince.firebaseapp.com",
+  databaseURL: "https://joki-vince-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "joki-vince",
+  storageBucket: "joki-vince.firebasestorage.app",
+  messagingSenderId: "624359199782",
+  appId: "1:624359199782:web:dd547f8bbf21a553d002e7",
+  measurementId: "G-83QCY1JJEE"
+};
+
+const OWNER_USERNAME = "ownervince";                 // tidak peduli huruf besar/kecil
+const OWNER_EMAIL    = "ownervince@jokivince.app";   // akun ini dibuat di Firebase Console (bukan email sungguhan)
+const MAIN_ADMIN_USERNAME = "adminvince";            // admin utama (akun lama, dikelola lewat Firebase Console)
+const MAIN_ADMIN_EMAIL    = "vincebloxstore@gmail.com";
+
+// Fungsi Firebase diisi lewat import dinamis di akhir script
+let initializeApp, deleteApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut;
+let getDatabase, ref, push, set, update, remove, onValue, query, limitToLast, serverTimestamp;
+let fbReady = false, app, auth, db;
+
+const g = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmtTime(ts){
+  if (!ts) return "";
+  const d = new Date(ts);
+  const t = d.toLocaleTimeString("id-ID", {hour:"2-digit", minute:"2-digit"});
+  return d.toDateString() === new Date().toDateString()
+    ? "Hari ini " + t
+    : d.toLocaleDateString("id-ID", {day:"2-digit", month:"short"}) + " " + t;
+}
+function setStatus(msg){ const s = g("status"); s.textContent = msg || ""; s.hidden = !msg; }
+let noteTimer;
+function note(t){
+  const n = g("note");
+  n.textContent = t;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { n.textContent = ""; }, 8000);
+}
+
+let isOwner = false, tab = "team";
+let adminsData = {}, presenceData = {}, metaData = {}, activityData = {};
+let unsubs = [];
+let dmUid = null, dmNameTxt = "", dmMsgs = [], unsubDm = null;
+
+function stopAll(){
+  unsubs.forEach(f => { try { f(); } catch (e) {} });
+  unsubs = [];
+  if (unsubDm){ unsubDm(); unsubDm = null; }
+  dmUid = null; dmMsgs = [];
+  adminsData = {}; presenceData = {}; metaData = {}; activityData = {};
+}
+function showApp(on){
+  g("loginView").hidden = on;
+  g("app").hidden = !on;
+  g("logout").hidden = !on;
+  if (on) setTab(tab);
+}
+function setTab(t){
+  tab = t;
+  g("teamView").hidden = t !== "team";
+  g("actView").hidden  = t !== "act";
+  g("acctView").hidden = t !== "acct";
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  if (t === "act") renderAct();
+}
+g("tabs").addEventListener("click", e => {
+  const b = e.target.closest(".tab");
+  if (b) setTab(b.dataset.tab);
+});
+
+/* ============================================================
+   TIM: status online + chat dengan admin
+   ============================================================ */
+function teamMembers(){
+  const map = new Map();
+  const slot = uid => {
+    if (!map.has(uid)) map.set(uid, { uid, name: "admin", online: false, lastSeen: 0, unread: false, never: true, revoked: false });
+    return map.get(uid);
+  };
+  Object.entries(adminsData).forEach(([uid, a]) => { slot(uid).name = a.username || "admin"; });
+  Object.entries(presenceData).forEach(([uid, p]) => {
+    const m = slot(uid);
+    m.name = p.username || m.name;
+    m.online = p.online === true;
+    m.lastSeen = Number(p.lastSeen) || 0;
+    m.never = false;
+  });
+  Object.entries(metaData).forEach(([uid, v]) => { if (map.has(uid)) map.get(uid).unread = v.unreadOwner === true; });
+  const list = [...map.values()];
+  list.forEach(m => {
+    m.main = m.name.toLowerCase() === MAIN_ADMIN_USERNAME;
+    m.revoked = !m.main && !adminsData[m.uid];
+  });
+  if (!list.some(m => m.main)) list.unshift({ uid: null, name: "AdminVince", main: true, never: true, online: false, lastSeen: 0, unread: false, revoked: false });
+  list.sort((a, b) => (b.online - a.online) || (b.lastSeen - a.lastSeen));
+  return list;
+}
+function renderTeam(){
+  const rows = teamMembers();
+  const unread = rows.filter(m => m.unread).length;
+  g("teamDot").textContent = unread;
+  g("teamDot").hidden = !unread;
+  document.title = (unread ? "(" + unread + ") " : "") + "Owner — Vince BloxStore";
+  if (dmUid) return;   // sedang membuka percakapan: daftar tidak perlu digambar ulang
+  g("teamList").innerHTML = `<div class="team-hint">Titik hijau = sedang online. Ketuk nama untuk chat pribadi dengan admin.</div>` +
+    rows.map(m => {
+      const sub = m.online ? `<div class="m-sub on">Online sekarang · aktif ${fmtTime(m.lastSeen)}</div>`
+        : m.never ? `<div class="m-sub">${m.uid ? "Belum pernah login" : "Belum login sejak fitur ini aktif"}</div>`
+        : `<div class="m-sub">Terakhir online ${fmtTime(m.lastSeen)}</div>`;
+      const label = m.main ? `<span class="nick">admin utama</span>` : m.revoked ? `<span class="nick">akses dicabut</span>` : "";
+      const inner = `
+        <span class="dot ${m.online ? "on" : ""}"></span>
+        <div class="m-main"><div class="m-name">${esc(m.name)}${label}</div>${sub}</div>
+        ${m.unread ? `<span class="m-badge">BARU</span>` : ""}
+        ${m.uid && !m.revoked ? `<span class="m-go">Chat ›</span>` : ""}`;
+      return m.uid && !m.revoked
+        ? `<button type="button" class="member ${m.unread ? "unread" : ""}" data-uid="${esc(m.uid)}" data-name="${esc(m.name)}">${inner}</button>`
+        : `<div class="member dim">${inner}</div>`;
+    }).join("");
+}
+g("teamList").addEventListener("click", e => {
+  const b = e.target.closest("button.member");
+  if (b) openDm(b.dataset.uid, b.dataset.name);
+});
+
+function renderDm(){
+  const box = g("dmMsgs");
+  const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.innerHTML = dmMsgs.length ? dmMsgs.map(m => `
+    <div class="msg ${m.from === "owner" ? "me" : "them"}">
+      <div class="bubble">${esc(m.text)}</div>
+      <div class="mt">${fmtTime(m.ts)}</div>
+    </div>`).join("") : `<div class="msgs-empty">Belum ada pesan.<br>Tulis pesan pertama ke ${esc(dmNameTxt)} 👇</div>`;
+  if (stick || !box.dataset.init){ box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
+}
+function openDm(uid, name){
+  dmUid = uid; dmNameTxt = name; dmMsgs = [];
+  g("dmMsgs").dataset.init = "";
+  g("teamList").hidden = true;
+  g("dmPane").hidden = false;
+  const m = teamMembers().find(x => x.uid === uid);
+  g("dmName").innerHTML = esc(name) + `<small>${m && m.online ? "Online sekarang" : m && !m.never ? "Terakhir online " + fmtTime(m.lastSeen) : "Belum pernah login"}</small>`;
+  if (unsubDm) unsubDm();
+  unsubDm = onValue(query(ref(db, "staffChat/" + uid), limitToLast(80)), snap => {
+    const arr = []; snap.forEach(c => { arr.push({ key: c.key, ...c.val() }); });
+    dmMsgs = arr;
+    if (dmUid === uid){ renderDm(); markDmRead(); }
+  }, err => { console.error(err); note("Chat gagal dimuat — perbarui Rules database."); });
+  renderDm();
+  markDmRead();
+  setTimeout(() => g("dmInput").focus(), 60);
+}
+function markDmRead(){
+  if (!dmUid || !(metaData[dmUid] && metaData[dmUid].unreadOwner)) return;
+  update(ref(db, "staffMeta/" + dmUid), { unreadOwner: false }).catch(() => {});
+}
+g("dmBack").addEventListener("click", () => {
+  if (unsubDm){ unsubDm(); unsubDm = null; }
+  dmUid = null; dmMsgs = [];
+  g("dmPane").hidden = true;
+  g("teamList").hidden = false;
+  renderTeam();
+});
+g("dmForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!fbReady || !isOwner || !dmUid) return;
+  const inp = g("dmInput"), btn = g("dmBtn");
+  const text = inp.value.trim();
+  if (!text) return;
+  btn.disabled = true;
+  inp.value = "";
+  try {
+    await set(push(ref(db, "staffChat/" + dmUid)), { from: "owner", text, ts: serverTimestamp() });
+    await update(ref(db, "staffMeta/" + dmUid), { name: dmNameTxt, last: "Owner: " + text.slice(0, 80), ts: serverTimestamp(), unreadAdmin: true });
+  } catch (err){
+    console.error(err);
+    inp.value = text;
+    note("Pesan gagal dikirim.");
+  } finally {
+    btn.disabled = false;
+    inp.focus();
+  }
+});
+
+/* ============================================================
+   AKTIVITAS ADMIN
+   ============================================================ */
+let actFilter = "all";
+function renderAct(){
+  const all = Object.entries(activityData).map(([k, v]) => ({ k, ...v })).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  const users = [...new Set(all.map(a => a.user).filter(Boolean))].sort();
+  const sel = g("actFilter");
+  sel.innerHTML = `<option value="all">Semua admin</option>` + users.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join("");
+  if (actFilter !== "all" && !users.includes(actFilter)) actFilter = "all";
+  sel.value = actFilter;
+  const rows = all.filter(a => actFilter === "all" || a.user === actFilter);
+  g("actList").innerHTML = rows.length ? rows.map(a => `
+    <div class="act-row">
+      <div class="act-who">${esc(a.user || "?")}</div>
+      <div class="act-text">${esc(a.text || "")}</div>
+      <div class="act-time">${fmtTime(a.ts)}</div>
+    </div>`).join("") : `<div class="list-empty">Belum ada aktivitas tercatat.</div>`;
+}
+g("actFilter").addEventListener("change", e => { actFilter = e.target.value; renderAct(); });
+g("actClear").addEventListener("click", async () => {
+  if (!fbReady || !isOwner) return;
+  if (!confirm("Hapus seluruh catatan aktivitas admin? Tidak bisa dibatalkan.")) return;
+  try { await remove(ref(db, "activity")); }
+  catch (err){ console.error(err); note("Gagal membersihkan catatan."); }
+});
+
+/* ============================================================
+   AKUN ADMIN: buat + cabut akses
+   ============================================================ */
+function renderAdmins(){
+  const rows = Object.entries(adminsData).map(([uid, a]) => ({ uid, ...a })).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  g("admList").innerHTML = `
+    <div class="x-row">
+      <div class="x-main">
+        <div class="x-name">AdminVince <span class="nick">admin utama</span></div>
+        <div class="x-sub">${esc(MAIN_ADMIN_EMAIL)} · dikelola lewat Firebase Console</div>
+      </div>
+    </div>` + (rows.length ? rows.map(a => `
+    <div class="x-row">
+      <div class="x-main">
+        <div class="x-name">${esc(a.username || "admin")}</div>
+        <div class="x-sub">dibuat ${fmtTime(a.ts)}</div>
+      </div>
+      <button type="button" class="tbtn" data-uid="${esc(a.uid)}">Cabut akses</button>
+    </div>`).join("") : `<div class="list-empty">Belum ada admin tambahan.</div>`);
+}
+g("aShow").addEventListener("change", () => { g("aPass").type = g("aShow").checked ? "text" : "password"; });
+
+// buat akun lewat koneksi Firebase kedua, supaya sesi owner tidak terganti
+async function createAdminAccount(username, password){
+  const email = username + "@jokivince.app";
+  const sec = initializeApp(firebaseConfig, "sec" + Date.now());
+  const secAuth = getAuth(sec);
+  try {
+    let uid;
+    try {
+      uid = (await createUserWithEmailAndPassword(secAuth, email, password)).user.uid;
+    } catch (e){
+      if (e && e.code === "auth/email-already-in-use"){
+        uid = (await signInWithEmailAndPassword(secAuth, email, password)).user.uid;   // akun lama: aktifkan lagi
+      } else throw e;
+    }
+    await set(ref(db, "admins/" + uid), { username, email, ts: serverTimestamp() });
+  } finally {
+    try { await signOut(secAuth); } catch (e) {}
+    try { await deleteApp(sec); } catch (e) {}
+  }
+}
+g("admForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!fbReady || !isOwner) return;
+  const username = g("aUser").value.trim().toLowerCase();
+  const password = g("aPass").value;
+  const btn = g("aSubmit");
+  if (!/^[a-z0-9._-]{3,20}$/.test(username)){ note("Username 3–20 karakter: huruf kecil, angka, titik, strip."); return; }
+  if (username === OWNER_USERNAME || username === MAIN_ADMIN_USERNAME){ note("Username itu sudah dipakai."); return; }
+  if (Object.values(adminsData).some(a => a.username === username)){ note("Username itu sudah jadi admin."); return; }
+  if (password.length < 8){ note("Password minimal 8 karakter."); return; }
+  if (password.toLowerCase() === username){ note("Password tidak boleh sama dengan username."); return; }
+  btn.disabled = true; btn.textContent = "Membuat akun…";
+  try {
+    await createAdminAccount(username, password);
+    g("aUser").value = ""; g("aPass").value = "";
+    note('✓ Akun admin "' + username + '" siap dipakai. Berikan username dan password-nya ke orangnya.');
+  } catch (err){
+    console.error(err);
+    const c = err && err.code;
+    note(
+      c === "auth/wrong-password" || c === "auth/invalid-credential" ? "Username itu sudah punya akun dengan password lain. Pakai password lamanya, atau pilih username lain." :
+      c === "auth/weak-password" ? "Password terlalu lemah, coba yang lebih panjang." :
+      c === "auth/operation-not-allowed" ? "Login Email/Password belum diaktifkan di Firebase (Authentication → Sign-in method)." :
+      c === "auth/admin-restricted-operation" ? "Pembuatan akun dimatikan di Firebase. Aktifkan 'Enable create (sign-up)' di Authentication → Settings → User actions." :
+      (err && /permission_denied/i.test(String(err.message || err))) ? "Ditolak database — perbarui Rules (bagian admins)." :
+      "Gagal membuat akun, coba lagi.");
+  } finally {
+    btn.disabled = false; btn.textContent = "Buat Akun Admin";
+  }
+});
+g("admList").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-uid]");
+  if (!b || !fbReady || !isOwner) return;
+  const a = adminsData[b.dataset.uid];
+  if (!a) return;
+  if (!confirm('Cabut akses admin "' + (a.username || "admin") + '"? Akun itu tidak bisa lagi membuka halaman admin.')) return;
+  try {
+    await remove(ref(db, "admins/" + b.dataset.uid));
+    note('✓ Akses dicabut untuk "' + (a.username || "admin") + '"');
+  } catch (err){
+    console.error(err);
+    note("Gagal mencabut akses.");
+  }
+});
+
+/* ============================================================
+   LOGIN / LOGOUT OWNER
+   ============================================================ */
+g("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const u = g("user").value.trim().toLowerCase();
+  const p = g("pass").value;
+  const err = g("err"), btn = g("submit");
+  err.textContent = "";
+  if (!fbReady){ err.textContent = "Belum tersambung ke server — muat ulang halaman."; return; }
+  if (!u || !p){ err.textContent = "Isi username dan password."; return; }
+  if (u !== OWNER_USERNAME){ err.textContent = "Username atau password salah."; return; }
+  btn.disabled = true; btn.textContent = "Memeriksa…";
+  try {
+    await signInWithEmailAndPassword(auth, OWNER_EMAIL, p);
+    g("pass").value = "";
+  } catch (ex){
+    console.error(ex);
+    err.textContent = ex.code === "auth/network-request-failed"
+      ? "Koneksi bermasalah, coba lagi."
+      : "Username atau password salah.";
+  } finally {
+    btn.disabled = false; btn.textContent = "Masuk";
+  }
+});
+g("logout").addEventListener("click", async () => {
+  if (!fbReady) return;
+  try { await signOut(auth); } catch (e) { console.error(e); }
+});
+
+function listen(path, cb, q){
+  const r = q || ref(db, path);
+  unsubs.push(onValue(r, snap => cb(snap.val() || {}), err => {
+    console.error(path, err);
+    note("Data '" + path + "' gagal dimuat — perbarui Rules database.");
+  }));
+}
+function startAuthWatch(){
+  onAuthStateChanged(auth, u => {
+    isOwner = !!u && !u.isAnonymous && u.email === OWNER_EMAIL;
+    if (u && !isOwner){
+      setStatus("Akun ini bukan owner.");
+      signOut(auth).catch(() => {});
+      return;
+    }
+    stopAll();
+    g("dmPane").hidden = true; g("teamList").hidden = false;
+    showApp(isOwner);
+    if (isOwner){
+      setStatus("");
+      renderTeam(); renderAdmins(); renderAct();
+      listen("admins",   v => { adminsData = v;   renderAdmins(); renderTeam(); });
+      listen("presence", v => { presenceData = v; renderTeam(); });
+      listen("staffMeta",v => { metaData = v;     renderTeam(); markDmRead(); });
+      listen("activity", v => { activityData = v; if (tab === "act") renderAct(); }, query(ref(db, "activity"), limitToLast(150)));
+    } else {
+      document.title = "Owner — Vince BloxStore";
+    }
+  });
+}
+
+/* ---------- sambungkan ke Firebase ---------- */
+try {
+  const B = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const [A1, A2, A3] = await Promise.all([
+    import(B + "firebase-app.js"),
+    import(B + "firebase-auth.js"),
+    import(B + "firebase-database.js")
+  ]);
+  ({ initializeApp, deleteApp } = A1);
+  ({ getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } = A2);
+  ({ getDatabase, ref, push, set, update, remove, onValue, query, limitToLast, serverTimestamp } = A3);
+  // koneksi bernama "owner": sesi owner terpisah dari sesi admin di browser yang sama
+  app  = initializeApp(firebaseConfig, "owner");
+  auth = getAuth(app);
+  db   = getDatabase(app);
+  fbReady = true;
+  startAuthWatch();
+} catch (err){
+  console.error("Firebase gagal dimuat:", err);
+  setStatus(location.protocol === "file:"
+    ? "⚠ Buka lewat alamat https:// (GitHub Pages), bukan file lokal."
+    : "⚠ Belum tersambung ke server: " + String(err.code || err.message || err).slice(0, 90));
+}
+</script>
+</body>
+</html>
