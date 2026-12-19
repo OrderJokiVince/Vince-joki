@@ -234,6 +234,19 @@ footer .admin-link:hover{color:var(--red)}
 .was{color:#666;font-weight:400;font-size:12px;margin-right:6px;text-decoration:line-through}
 .off{background:var(--red);color:#fff;font-size:10.5px;padding:2px 6px;margin-left:6px;font-weight:700;letter-spacing:.04em;vertical-align:middle}
 
+/* ---------- TAB JOKI / FRUITS + STOK ---------- */
+.vtabs{display:none;height:46px;border-bottom:1px solid var(--line)}
+.vtabs.show{display:flex}
+.vtab{flex:1;background:none;border:none;border-bottom:2px solid transparent;color:var(--grey);font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.vtab:hover{color:var(--white)}
+.vtab.on{color:var(--white);border-bottom-color:var(--red)}
+body.has-fruits .cat-title{top:152px}
+.cat-title.fruit-title{top:47px!important}
+.stock{font-family:var(--font-mono);font-size:11px;margin-top:6px;color:var(--grey)}
+.stock.empty{color:var(--red);font-weight:700}
+.item.out{opacity:.65}
+.soldout{flex:0 0 auto;border:1px solid var(--line);color:var(--grey);font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:9px 10px;text-align:center;max-width:92px;line-height:1.3}
+
 /* ---------- REVIEW PESANAN (langkah sebelum bill) ---------- */
 .review-hint{font-size:12px;color:var(--grey);margin:-8px 0 6px;line-height:1.5}
 .rv-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line-soft)}
@@ -362,6 +375,7 @@ footer .admin-link:hover{color:var(--red)}
   .bill-panel{border:1px solid var(--line);border-top:2px solid var(--red);margin-bottom:40px}
   .overlay{align-items:center}
   .cat-title{top:105px}
+  body.has-fruits .cat-title{top:151px}
   .chat-panel{right:16px;bottom:16px}
 }
 @media (prefers-reduced-motion:reduce){
@@ -400,14 +414,21 @@ footer .admin-link:hover{color:var(--red)}
 
   <!-- ================= SEARCH + KATEGORI ================= -->
   <div class="controls">
+    <div class="vtabs" id="vtabs">
+      <button type="button" class="vtab on" data-view="joki">⚔ Joki</button>
+      <button type="button" class="vtab" data-view="fruit">🍎 Fruits</button>
+    </div>
+    <div id="jokiCtl">
     <div class="search-wrap">
       <input id="search" type="search" placeholder="Cari menu… (mis: godhuman, cdk, raid)" autocomplete="off">
     </div>
     <div class="cats" id="cats"></div>
+    </div>
   </div>
 
   <!-- ================= MENU ================= -->
   <main class="menu" id="menu"></main>
+  <main class="menu" id="fruitMenu" hidden></main>
 
   <!-- ================= FOOTER ================= -->
   <footer>
@@ -717,6 +738,8 @@ const MENU = [
 // Beri ID unik tiap item: "indexKategori-indexItem"
 /* ---------- Katalog dinamis: menu bawaan + menu tambahan dari admin + diskon ---------- */
 let EXTRA = [];                                   // menu tambahan (dari admin, lewat Firebase)
+let FRUITS = [];                                  // menu fruits (terpisah dari joki), lengkap dengan stok
+let view = "joki";
 let CATS_EXTRA = [];                              // kategori buatan admin (mis. untuk event)
 let DISCOUNT = { active: false, percent: 0, text: "" };
 let CATALOG = [];                                 // [{ cat, items:[{ name, desc, base, price, id }] }]
@@ -748,6 +771,7 @@ function rebuildCatalog(){
   cats.forEach(c => c.items.forEach(it => { it.price = applyDisc(it.base); }));
   CATALOG = cats;
   ITEMS = cats.flatMap(c => c.items.map(it => ({ ...it, cat: c.cat })));
+  FRUITS.forEach(f => ITEMS.push({ name: f.name, desc: f.desc, base: f.price, price: f.price, id: "f-" + f.key, fruit: true, stock: f.stock, cat: "Fruits" }));
   if (activeCat !== "Semua" && !cats.some(c => c.cat === activeCat)) activeCat = "Semua";
 }
 
@@ -849,8 +873,14 @@ function updateCartBar(){
 }
 function changeQty(id, delta){
   const q = (cart.get(id) || 0) + delta;
+  const it0 = ITEMS.find(i => i.id === id);
+  if (delta > 0 && it0 && it0.fruit && q > it0.stock){
+    toast(it0.stock > 0 ? "Stok " + it0.name + " tinggal " + it0.stock : it0.name + " belum di-restock");
+    return;
+  }
   if (q <= 0) cart.delete(id); else cart.set(id, q);
   renderMenu();
+  renderFruits();
   updateCartBar();
   // kalau panel review sedang terbuka, ikut diperbarui
   if ($("#overlay").classList.contains("open") && $("#reviewView").style.display !== "none"){
@@ -882,7 +912,7 @@ function buildBillText(){
   lines.push("╭── 📋 DETAIL PESANAN ──");
   cartEntries().forEach((e, i) => {
     const qty = e.qty > 1 ? " x" + e.qty : "";
-    lines.push("│ " + (i + 1) + ". " + e.item.name + qty + " | " + rupiah(e.item.price * e.qty));
+    lines.push("│ " + (i + 1) + ". " + (e.item.fruit ? "🍎 " : "") + e.item.name + qty + " | " + rupiah(e.item.price * e.qty));
   });
   lines.push("╰────────────────────");
   if (discPct()) lines.push("🏷️ Diskon " + discPct() + "% sudah dipotong (hemat " + rupiah(cartSaved()) + ")");
@@ -918,7 +948,7 @@ function renderReview(){
     $("#reviewList").innerHTML = entries.map(e => `
       <div class="rv-row">
         <div class="rv-info">
-          <div class="rv-name">${escH(e.item.name)}</div>
+          <div class="rv-name">${e.item.fruit ? "🍎 " : ""}${escH(e.item.name)}</div>
           <div class="rv-price">${rupiah(e.item.price)} / item</div>
         </div>
         <div class="stepper">
@@ -956,7 +986,7 @@ function closeBill(){
 function buildChatBillText(){
   const lines = ["🧾 PESANAN " + currentTicket];
   cartEntries().forEach((e, i) => {
-    lines.push((i + 1) + ". " + e.item.name + (e.qty > 1 ? " x" + e.qty : "") + " — " + rupiah(e.item.price * e.qty));
+    lines.push((i + 1) + ". " + (e.item.fruit ? "🍎 " : "") + e.item.name + (e.qty > 1 ? " x" + e.qty : "") + " — " + rupiah(e.item.price * e.qty));
   });
   if (discPct()) lines.push("🏷️ Diskon " + discPct() + "% sudah dipotong (hemat " + rupiah(cartSaved()) + ")");
   lines.push("💰 TOTAL: " + rupiah(cartTotal()));
@@ -1002,6 +1032,13 @@ document.addEventListener("click", e => {
     renderMenu();
   }
 });
+$("#vtabs").addEventListener("click", e => {
+  const b = e.target.closest(".vtab");
+  if (!b) return;
+  setView(b.dataset.view);
+  const mq = $(".marquee");
+  window.scrollTo(0, mq.offsetTop + mq.offsetHeight);
+});
 $("#search").addEventListener("input", e => { keyword = e.target.value; renderMenu(); });
 $("#btnBill").addEventListener("click", openBill);
 $("#reviewClose").addEventListener("click", closeBill);
@@ -1020,12 +1057,61 @@ $("#btnNew").addEventListener("click", () => {
 });
 
 /* ---------- Data toko dari admin (diskon + menu tambahan) ---------- */
+// stok berubah dari admin: sesuaikan isi keranjang
+function fixCart(){
+  [...cart.keys()].forEach(id => {
+    if (id.indexOf("f-") !== 0) return;
+    const it = ITEMS.find(i => i.id === id);
+    if (!it || it.stock <= 0) cart.delete(id);
+    else if (cart.get(id) > it.stock) cart.set(id, it.stock);
+  });
+}
+function renderFruits(){
+  const box = $("#fruitMenu");
+  if (!FRUITS.length){
+    box.innerHTML = `<div class="empty-state">🍎<br><br>Fruit belum di-restock.<br>Cek lagi nanti ya.</div>`;
+    return;
+  }
+  let html = `<section class="cat-block"><div class="cat-title fruit-title">🍎 Fruits</div>`;
+  FRUITS.forEach(f => {
+    const id = "f-" + f.key, qty = cart.get(id) || 0, out = f.stock <= 0;
+    html += `
+      <div class="item ${qty ? "in-cart" : ""} ${out ? "out" : ""}">
+        <div class="item-info">
+          <div class="item-name">${escH(f.name)}</div>
+          ${f.desc ? `<div class="item-desc">${escH(f.desc)}</div>` : ""}
+          <div class="item-price">${rupiah(f.price)}</div>
+          <div class="stock ${out ? "empty" : ""}">${out ? "Fruit belum di-restock" : "Stok: " + f.stock}</div>
+        </div>
+        ${out ? `<span class="soldout">Belum di-restock</span>` : qty ? `
+          <div class="stepper">
+            <button class="step-btn" data-act="dec" data-id="${escH(id)}" aria-label="Kurangi">−</button>
+            <span class="step-qty">${qty}</span>
+            <button class="step-btn" data-act="inc" data-id="${escH(id)}" aria-label="Tambah">+</button>
+          </div>`
+        : `<button class="add-btn" data-act="inc" data-id="${escH(id)}" aria-label="Tambah ${escH(f.name)}">+</button>`}
+      </div>`;
+  });
+  box.innerHTML = html + `</section>`;
+}
+function setView(v){
+  view = v === "fruit" ? "fruit" : "joki";
+  $("#vtabs").classList.add("show");
+  document.body.classList.add("has-fruits");
+  $("#jokiCtl").hidden = view !== "joki";
+  $("#menu").hidden = view !== "joki";
+  $("#fruitMenu").hidden = view !== "fruit";
+  document.querySelectorAll(".vtab").forEach(b => b.classList.toggle("on", b.dataset.view === view));
+}
 function refreshAll(){
   rebuildCatalog();
+  fixCart();
+  setView(view);
   renderMarquee();
   renderPromo();
   renderCats();
   renderMenu();
+  renderFruits();
   updateCartBar();
   if ($("#overlay").classList.contains("open") && $("#reviewView").style.display !== "none") renderReview();
 }
@@ -1040,6 +1126,13 @@ function applyStore(v){
     .map(([key, c]) => ({ key, name: String((c && c.name) || "").trim(), top: !!(c && c.top), ts: Number(c && c.ts) || 0 }))
     .filter(c => c.name)
     .sort((a, b) => a.ts - b.ts);
+  FRUITS = Object.entries((v && v.fruits) || {})
+    .map(([key, f]) => ({
+      key, name: String((f && f.name) || "").trim(), desc: String((f && f.desc) || ""),
+      price: Math.max(0, Math.round(Number(f && f.price) || 0)), stock: Math.max(0, Math.floor(Number(f && f.stock) || 0))
+    }))
+    .filter(f => f.name)
+    .sort((a, b) => ((b.stock > 0) - (a.stock > 0)) || a.name.localeCompare(b.name));
   EXTRA = Object.entries((v && v.menu) || {})
     .map(([key, m]) => ({
       key, cat: String((m && m.cat) || "").trim(), name: String((m && m.name) || "").trim(),
