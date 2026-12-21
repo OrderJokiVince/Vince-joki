@@ -175,13 +175,6 @@ select.field{background:var(--black);appearance:auto}
 .dm{display:flex;flex-direction:column;height:calc(100vh - 64px - 49px);height:calc(100dvh - 64px - 49px)}
 .dm-head{padding:14px 16px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
 .dm-head small{display:block;font-family:var(--font-mono);font-weight:400;font-size:10.5px;color:var(--grey);margin-top:3px}
-.fx{padding:14px 0;border-bottom:1px solid var(--line-soft)}
-.fx-top .x-name{font-size:15px}
-.fx-act{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
-.fx-act .stk{display:flex;align-items:center;gap:6px;margin-right:6px}
-.fx-act .stk .tbtn{width:44px;padding:0;font-size:18px}
-.stk-n{min-width:36px;text-align:center;font-family:var(--font-mono);font-weight:700;font-size:16px}
-.out-tag{color:var(--red);font-weight:700}
 .x-main{flex:1;min-width:0}
 .x-name{font-weight:700;font-size:14px}
 .x-sub{font-size:12px;color:var(--grey);margin-top:3px;word-break:break-word}
@@ -207,7 +200,6 @@ select.field{background:var(--black);appearance:auto}
 <nav class="tabs" id="tabs" hidden>
   <button type="button" class="tab on" data-tab="chat">💬 CHAT</button>
   <button type="button" class="tab" data-tab="shop">🛠 TOKO</button>
-  <button type="button" class="tab" data-tab="fruits">🍎 FRUITS</button>
   <button type="button" class="tab" data-tab="dm">👑 OWNER<span class="tab-dot" id="dmDot" hidden></span></button>
 </nav>
 
@@ -304,37 +296,6 @@ select.field{background:var(--black);appearance:auto}
   </div>
 </section>
 
-<!-- FRUITS: stok fruit, terpisah dari menu joki -->
-<section class="shop" id="fruitsView" hidden>
-  <div class="shop-inner">
-    <div class="shopmsg" id="fruitMsg"></div>
-
-    <div class="card">
-      <h3>Tambah Fruit</h3>
-      <p class="hint">Daftar fruit <b>terpisah</b> dari menu joki dan muncul di tab <b>🍎 Fruits</b> di toko. Stok <b>0</b> otomatis tampil "Fruit belum di-restock" dan tidak bisa dipesan. Stok <b>tidak berkurang otomatis</b>: kurangi manual dengan tombol − setelah pesanan dikonfirmasi.</p>
-      <form id="fruitForm" autocomplete="off">
-        <label class="lbl" for="fName">Nama fruit</label>
-        <input class="field" id="fName" type="text" maxlength="40" placeholder="mis: Portal">
-        <label class="lbl" for="fPrice">Harga (Rp)</label>
-        <input class="field" id="fPrice" type="number" inputmode="numeric" min="0" placeholder="mis: 45000">
-        <label class="lbl" for="fStock">Stok</label>
-        <input class="field" id="fStock" type="number" inputmode="numeric" min="0" max="9999" placeholder="mis: 2">
-        <label class="lbl" for="fDesc">Keterangan (opsional)</label>
-        <input class="field" id="fDesc" type="text" maxlength="120" placeholder="mis: Fruit permanen, siap kirim">
-        <div class="row-btns">
-          <button class="btn" id="fSubmit" type="submit">Tambah Fruit</button>
-          <button class="btn alt" id="fCancel" type="button" hidden>Batal</button>
-        </div>
-      </form>
-    </div>
-
-    <div class="card">
-      <h3>Daftar Fruit</h3>
-      <div id="fruitList"></div>
-    </div>
-  </div>
-</section>
-
 <!-- CHAT DENGAN OWNER -->
 <section class="dm" id="dmView" hidden>
   <div class="dm-head">Chat dengan Owner<small>Hanya kamu dan owner yang melihat percakapan ini.</small></div>
@@ -384,7 +345,7 @@ const QUICK_REPLIES = [
 
 // Fungsi Firebase diisi lewat import dinamis di akhir script
 let initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut;
-let getDatabase, ref, push, set, update, remove, get, onValue, onDisconnect, query, limitToLast, serverTimestamp, runTransaction;
+let getDatabase, ref, push, set, update, remove, get, onValue, onDisconnect, query, limitToLast, serverTimestamp;
 let fbReady = false, fbError = null, app, auth, db;
 
 const g = id => document.getElementById(id);
@@ -510,7 +471,6 @@ function applyTab(){
   g("tabs").hidden = !isAdmin;
   g("inbox").hidden = !(isAdmin && tab === "chat");
   g("shopView").hidden = !(isAdmin && tab === "shop");
-  g("fruitsView").hidden = !(isAdmin && tab === "fruits");
   g("dmView").hidden = !(isAdmin && tab === "dm");
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
 }
@@ -800,7 +760,6 @@ function startStore(){
   unsubStore = onValue(ref(db, "store"), snap => {
     storeData = snap.val() || {};
     renderShop();
-    renderFruitsAdmin();
   }, err => { console.error(err); shopMsg("Data toko gagal dimuat — perbarui Rules database."); });
 }
 function updateDiscPreview(){
@@ -1107,102 +1066,6 @@ function startSelfWatch(uid){
   }, () => {});
 }
 
-/* ---------- FRUITS: nama, harga, stok ---------- */
-let fruitEditing = null, fruitTimer;
-function fruitNote(t){
-  const m = g("fruitMsg");
-  m.textContent = t;
-  clearTimeout(fruitTimer);
-  fruitTimer = setTimeout(() => { m.textContent = ""; }, 5000);
-}
-function renderFruitsAdmin(){
-  const items = Object.entries(storeData.fruits || {}).map(([key, f]) => ({ key, ...f }))
-    .sort((a, b) => ((b.stock > 0) - (a.stock > 0)) || String(a.name).localeCompare(String(b.name)));
-  g("fruitList").innerHTML = items.length ? items.map(f => `
-    <div class="fx">
-      <div class="fx-top">
-        <div class="x-name">${esc(f.name)}</div>
-        <div class="x-sub">${rp(f.price)}${f.desc ? " · " + esc(f.desc) : ""} · ${f.stock > 0 ? "Stok " + f.stock : '<span class="out-tag">HABIS</span> (di toko: belum di-restock)'}</div>
-      </div>
-      <div class="fx-act">
-        <div class="stk">
-          <button type="button" class="tbtn" data-act="dec" data-key="${esc(f.key)}" aria-label="Kurangi stok">−</button>
-          <span class="stk-n">${Number(f.stock) || 0}</span>
-          <button type="button" class="tbtn" data-act="inc" data-key="${esc(f.key)}" aria-label="Tambah stok">+</button>
-        </div>
-        <button type="button" class="tbtn" data-act="edit" data-key="${esc(f.key)}">Ubah</button>
-        <button type="button" class="tbtn" data-act="del" data-key="${esc(f.key)}">Hapus</button>
-      </div>
-    </div>`).join("") : `<div class="list-empty">Belum ada fruit. Tambahkan lewat form di atas.</div>`;
-}
-function resetFruitForm(){
-  fruitEditing = null;
-  g("fruitForm").reset();
-  g("fSubmit").textContent = "Tambah Fruit";
-  g("fCancel").hidden = true;
-}
-g("fCancel").addEventListener("click", resetFruitForm);
-g("fruitForm").addEventListener("submit", async e => {
-  e.preventDefault();
-  if (!fbReady || !isAdmin) return;
-  const name = g("fName").value.trim().slice(0, 40);
-  const desc = g("fDesc").value.trim().slice(0, 120);
-  const rawPrice = g("fPrice").value.trim(), rawStock = g("fStock").value.trim();
-  const price = Math.round(Number(rawPrice)), stock = Math.floor(Number(rawStock));
-  if (!name){ fruitNote("Isi nama fruit."); return; }
-  if (rawPrice === "" || !isFinite(price) || price < 0){ fruitNote("Isi harga dengan angka, contoh: 45000"); return; }
-  if (rawStock === "" || !isFinite(stock) || stock < 0 || stock > 9999){ fruitNote("Isi stok dengan angka 0–9999."); return; }
-  const dupe = Object.entries(storeData.fruits || {}).some(([k, f]) => k !== fruitEditing && String(f.name).trim().toLowerCase() === name.toLowerCase());
-  if (dupe){ fruitNote("Fruit itu sudah ada. Ubah stoknya saja lewat tombol + dan −."); return; }
-  const wasEdit = !!fruitEditing;
-  try {
-    const data = { name, desc, price, stock };
-    if (fruitEditing) await set(ref(db, "store/fruits/" + fruitEditing), data);
-    else await set(push(ref(db, "store/fruits")), data);
-    logAct("fruit", (wasEdit ? "Mengubah fruit: " : "Menambah fruit: ") + name + " (stok " + stock + ", " + rp(price) + ")");
-    resetFruitForm();
-    fruitNote(wasEdit ? "✓ Fruit diperbarui" : "✓ Fruit ditambahkan — langsung tampil di toko");
-  } catch (err){
-    console.error(err);
-    fruitNote("Gagal menyimpan — perbarui Rules database.");
-  }
-});
-g("fruitList").addEventListener("click", async e => {
-  const b = e.target.closest("button[data-act]");
-  if (!b || !fbReady || !isAdmin) return;
-  const key = b.dataset.key, f = (storeData.fruits || {})[key];
-  if (!f) return;
-  const act = b.dataset.act;
-  if (act === "inc" || act === "dec"){
-    const delta = act === "inc" ? 1 : -1;
-    try {
-      const r = await runTransaction(ref(db, "store/fruits/" + key + "/stock"), n => Math.min(9999, Math.max(0, Math.floor(Number(n) || 0) + delta)));
-      logAct("fruit", "Stok " + f.name + ": " + (Number(f.stock) || 0) + " → " + r.snapshot.val());
-    } catch (err){
-      console.error(err);
-      fruitNote("Gagal mengubah stok.");
-    }
-  } else if (act === "edit"){
-    fruitEditing = key;
-    g("fName").value = f.name || ""; g("fPrice").value = f.price != null ? f.price : "";
-    g("fStock").value = f.stock != null ? f.stock : ""; g("fDesc").value = f.desc || "";
-    g("fSubmit").textContent = "Simpan Perubahan";
-    g("fCancel").hidden = false;
-    g("fruitForm").scrollIntoView({ behavior: "smooth", block: "center" });
-  } else if (act === "del"){
-    if (!confirm('Hapus fruit "' + f.name + '" dari toko?')) return;
-    try {
-      await remove(ref(db, "store/fruits/" + key));
-      if (fruitEditing === key) resetFruitForm();
-      logAct("fruit", "Menghapus fruit: " + f.name);
-      fruitNote("✓ Fruit dihapus");
-    } catch (err){
-      console.error(err);
-      fruitNote("Gagal menghapus fruit.");
-    }
-  }
-});
-
 /* ---------- login / logout ---------- */
 g("loginForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -1280,7 +1143,7 @@ try {
   ]);
   ({ initializeApp } = A1);
   ({ getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = A2);
-  ({ getDatabase, ref, push, set, update, remove, get, onValue, onDisconnect, query, limitToLast, serverTimestamp, runTransaction } = A3);
+  ({ getDatabase, ref, push, set, update, remove, get, onValue, onDisconnect, query, limitToLast, serverTimestamp } = A3);
   app  = initializeApp(firebaseConfig);
   auth = getAuth(app);
   db   = getDatabase(app);
