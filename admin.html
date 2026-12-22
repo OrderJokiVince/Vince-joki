@@ -389,7 +389,7 @@ const ADMIN_EMAIL    = "vincebloxstore@gmail.com"; // akun ini dibuat di Firebas
    ============================================================ */
 const QUICK_REPLIES = [
   { label: "Mohon tunggu",   text: "Mohon tunggu sebentar ya kak 🙏" },
-  { label: "Pembayaran selesai", text: "Pembayaran selesai, untuk proses joki hubungi nomor 087720390556" },
+  { label: "Pembayaran selesai, proses di WA", send: true, text: "Pembayaran selesai ✅ Proses di WA, ketuk nomor ini: 087720390556" },
   { label: "Halo",           text: "Halo kak, ada yang bisa dibantu?" },
   { label: "Kirim bill",     text: "Silakan kirim bill pesanannya dulu ya kak" },
   { label: "Terima kasih",   text: "Terima kasih kak, ditunggu orderan selanjutnya 🙏" },
@@ -816,6 +816,7 @@ g("quick").addEventListener("click", e => {
   const inp = g("replyInput");
   inp.value = QUICK_REPLIES[Number(b.dataset.i)].text;   // masuk ke kolom balasan, masih bisa diedit
   inp.focus();
+  if (QUICK_REPLIES[Number(b.dataset.i)].send) g("replyForm").requestSubmit();
 });
 g("back").addEventListener("click", () => {
   stopMsgs(); active = null; msgs = [];
