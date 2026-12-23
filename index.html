@@ -408,6 +408,9 @@ body.has-fruits .cat-title{top:152px}
 <div class="app">
 
   <!-- ================= HEADER ================= -->
+  <!-- Video banner -->
+  <video id="banner" src="banner.mp4" autoplay muted loop playsinline preload="auto" style="display:block;width:100%;height:auto;aspect-ratio:1280/660;border-bottom:2px solid #c9973f"></video>
+
   <header>
     <div class="brand-top"><span>Joki Blox Fruits by Vince</span><span class="dot">●OPEN</span></div>
     <h1 class="brand">VINCE<span class="stroke">BLOXSTORE</span></h1>
@@ -1676,6 +1679,7 @@ header{background:radial-gradient(120% 90% at 85% 0%,rgba(227,6,19,.16),transpar
   const o=document.getElementById('pembuka');
   const tutup=()=>o.classList.add('tutup');
   o.addEventListener('click',tutup);
+  o.addEventListener('click',()=>document.getElementById('banner').play().catch(()=>{}));
   o.addEventListener('keydown',tutup);
 })();
 </script>
