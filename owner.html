@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#050505">
+<meta name="theme-color" content="#0e0906">
 <title>Owner — Vince BloxStore</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23e30613'/><text x='50' y='68' font-size='60' text-anchor='middle' fill='white' font-family='Arial Black'>V</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -115,6 +115,25 @@ button.member:hover{background:#0a0a0a}
 .act-who{flex:none;width:96px;font-weight:700;font-size:13px;word-break:break-word}
 .act-text{flex:1;min-width:0;font-size:13px;line-height:1.45;word-break:break-word}
 .act-time{flex:none;font-family:var(--font-mono);font-size:10.5px;color:#666;text-align:right;max-width:90px}
+
+/* ---------- Tema Golden Brown ---------- */
+:root{--black:#0e0906;--panel:#17100b;--line:#3a2a1b;--line-soft:#261b12;--white:#f6ead2;--grey:#a8957a;--gold:#c9973f}
+body{background:radial-gradient(90% 50% at 50% 0%,#2a190d,transparent 70%) fixed,var(--black)}
+.top{border-bottom:3px double var(--gold)}
+.brand span{color:var(--gold)}
+.tab.on{border-bottom-color:var(--gold)}
+.card{border-radius:14px;border-color:var(--line);border-top:2px solid var(--gold);background:linear-gradient(135deg,#1d130c,#120c08)}
+.card h2,.card h3{color:var(--white)}
+.field,.tbtn{border-radius:10px}
+.field:focus{border-color:var(--gold)}
+.btn{border-radius:12px}
+#teamList button.member,#teamList div.member{margin:10px 12px;width:calc(100% - 24px);border:1px solid var(--line);border-radius:14px;background:linear-gradient(135deg,#1d130c,#120c08)}
+#teamList button.member:hover{border-color:var(--gold)}
+#teamList button.member.unread{border-color:var(--red);background:linear-gradient(135deg,#34150c,#180d08)}
+.msg.me .bubble{border-radius:14px 14px 3px 14px}
+.msg.them .bubble{border-radius:14px 14px 14px 3px;background:#f1e1bd;color:#2b1a0c}
+.login-card{text-align:center}
+.login-card::before{content:"V";display:block;width:74px;height:74px;margin:0 auto 14px;border-radius:50%;border:3px solid var(--gold);background:#0b0704;color:var(--red);font:42px/68px var(--font-display)}
 </style>
 </head>
 <body>
