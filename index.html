@@ -233,7 +233,7 @@ footer .admin-link:hover{color:var(--red)}
 .promo-body{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px;line-height:1.4;word-break:break-word}
 .promo-body b{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.22em;color:var(--grey);font-weight:700}
 .was{color:#666;font-weight:400;font-size:12px;margin-right:6px;text-decoration:line-through}
-.off{background:var(--red);color:#fff;font-size:10.5px;padding:2px 6px;margin-left:6px;font-weight:700;letter-spacing:.04em;vertical-align:middle}
+.item-price .off{background:var(--red);color:#fff;font-size:10.5px;padding:2px 6px;margin-left:6px;font-weight:700;letter-spacing:.04em;vertical-align:middle}
 
 /* ---------- TAB JOKI / FRUITS + STOK ---------- */
 .vtabs{display:none;height:46px;border-bottom:1px solid var(--line)}
@@ -1121,6 +1121,7 @@ $("#btnNew").addEventListener("click", () => {
   cart.clear();
   liveMode = false;
   renderMenu();
+  renderFruits();
   updateCartBar();
   closeBill();
   toast("Pesanan direset — silakan pilih lagi");
@@ -1655,25 +1656,6 @@ try {
 }
 if (panelOpen) renderPanel();
 </script>
-<!-- Musik: Golden Brown -->
-<audio id="musik" src="golden-brown.m4a" loop preload="auto"></audio>
-<script>
-(function () {
-  const musik = document.getElementById('musik');
-  const pemicu = ['click', 'touchend', 'keydown'];
-  function putar(ev) {
-    if (ev && ev.target && ev.target.id === 'vinyl') {
-      pemicu.forEach(e => document.removeEventListener(e, putar, true));
-      return;
-    }
-    musik.play().then(() => {
-      pemicu.forEach(e => document.removeEventListener(e, putar, true));
-    }).catch(() => {});
-  }
-  pemicu.forEach(e => document.addEventListener(e, putar, true));
-})();
-</script>
-<style>#btnWA{display:none !important}</style>
 <style>#btnWA{display:none !important}</style>
 <style>
 /* Hitam-merah asli + sedikit sentuhan Golden Brown */
@@ -1681,43 +1663,20 @@ if (panelOpen) renderPanel();
 header{background:radial-gradient(120% 90% at 85% 0%,rgba(227,6,19,.16),transparent 65%)}
 .marquee{border-bottom:2px solid var(--gold)}
 .receipt{position:relative}
-.receipt::after{content:"VINCE °5  RESMI";position:absolute;right:14px;bottom:14px;padding:7px 9px;border:3px double var(--red);color:var(--red);font:700 12px var(--font-mono);transform:rotate(-12deg);pointer-events:none}
+.receipt::after{content:"VINCE ★ RESMI";position:absolute;right:14px;bottom:14px;padding:7px 9px;border:3px double var(--red);color:var(--red);font:700 12px var(--font-mono);transform:rotate(-12deg);pointer-events:none}
 .receipt pre{padding-bottom:40px}
-#vinyl{position:fixed;left:14px;bottom:96px;z-index:60;width:48px;height:48px;border-radius:50%;border:2px solid var(--gold);cursor:pointer;background:radial-gradient(circle,var(--red) 0 27%,transparent 28%),repeating-radial-gradient(circle,#111 0 2px,#2a2a2a 3px 4px)}
-#vinyl::after{content:"♪";color:#fff;font-size:13px;line-height:44px;display:block}
-#vinyl.on{animation:putarVinyl 3.5s linear infinite}
-@keyframes putarVinyl{to{transform:rotate(360deg)}}
 #pembuka{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:20px;cursor:pointer;background:#050505;transition:opacity .8s,visibility .8s}
 #pembuka.tutup{opacity:0;visibility:hidden;pointer-events:none}
-#pembuka img{width:min(88vw,70vh,480px);height:auto;border:2px solid var(--red)}
 #pembuka span{font:700 14px var(--font-mono);letter-spacing:.2em;text-transform:uppercase;color:#fff;animation:denyut 1.6s ease-in-out infinite}
 @keyframes denyut{50%{opacity:.35}}
-.not{position:fixed;bottom:-30px;z-index:40;pointer-events:none;color:var(--gold);opacity:0;animation:naik 9s linear forwards}
-@keyframes naik{10%{opacity:.4}to{transform:translate(30px,-105vh) rotate(25deg);opacity:0}}
-@media (prefers-reduced-motion:reduce){#vinyl.on,#pembuka span{animation:none}.not{display:none}}
 </style>
-<button id="vinyl" type="button" aria-label="Nyalakan atau matikan musik"></button>
-<script>
-(function(){
-  const m=document.getElementById('musik'), v=document.getElementById('vinyl');
-  m.addEventListener('play',()=>v.classList.add('on'));
-  m.addEventListener('pause',()=>v.classList.remove('on'));
-  v.addEventListener('click',()=>{ m.paused ? m.play() : m.pause(); });
-})();
-</script>
 <div id="pembuka" role="button" tabindex="0"><svg viewBox="0 0 120 120" width="130" height="130" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="#0b0704" stroke="#c9973f" stroke-width="3"/><circle cx="60" cy="60" r="48" fill="none" stroke="#c9973f" stroke-width="1"/><path d="M28 34H48L60 70L72 34H92L70 92H50Z" fill="#e30613" stroke="#f6ead2" stroke-width="2" stroke-linejoin="round"/></svg><b>Vince <em>BloxStore</em></b><small>Cepat · Amanah · Ramah</small><span>Ketuk untuk masuk ♪</span></div>
 <script>
 (function(){
-  const o=document.getElementById('pembuka'), m=document.getElementById('musik');
-  o.addEventListener('click',()=>o.classList.add('tutup'));
-  o.addEventListener('keydown',()=>o.classList.add('tutup'));
-  setInterval(()=>{
-    if(m.paused || document.hidden) return;
-    const n=document.createElement('div'); n.className='not';
-    n.textContent=Math.random()<.5?'♪':'♫';
-    n.style.left=Math.random()*92+'vw'; n.style.fontSize=14+Math.random()*14+'px';
-    document.body.appendChild(n); setTimeout(()=>n.remove(),9000);
-  },1400);
+  const o=document.getElementById('pembuka');
+  const tutup=()=>o.classList.add('tutup');
+  o.addEventListener('click',tutup);
+  o.addEventListener('keydown',tutup);
 })();
 </script>
 <style>
@@ -1746,5 +1705,25 @@ h1.brand .stroke{color:var(--red);-webkit-text-stroke:0}
 #pembuka small{font:700 13px var(--font-mono);letter-spacing:.22em;text-transform:uppercase;color:#c9973f}
 #pembuka span{margin-top:18px}
 </style>
+<!-- Musik: Golden Brown -->
+<style>
+#vinyl{position:fixed;left:14px;bottom:96px;z-index:60;width:48px;height:48px;border-radius:50%;border:2px solid var(--gold);cursor:pointer;color:#fff;background:radial-gradient(circle,var(--red) 0 27%,transparent 28%),repeating-radial-gradient(circle,#111 0 2px,#2a2a2a 3px 4px)}
+#vinyl.on{animation:putarVinyl 3.5s linear infinite}
+@keyframes putarVinyl{to{transform:rotate(360deg)}}
+</style>
+<button id="vinyl" type="button" aria-label="Nyalakan atau matikan musik">♪</button>
+<audio id="musik" loop preload="auto" src="golden-brown.m4a"></audio>
+<script>
+(function(){
+  const m=document.getElementById('musik'), v=document.getElementById('vinyl');
+  const buka=document.getElementById('pembuka');
+  m.addEventListener('play',()=>v.classList.add('on'));
+  m.addEventListener('pause',()=>v.classList.remove('on'));
+  const putar=()=>m.play().catch(()=>{});
+  buka.addEventListener('click',putar);
+  buka.addEventListener('keydown',putar);
+  v.addEventListener('click',()=>{ m.paused ? putar() : m.pause(); });
+})();
+</script>
 </body>
 </html>
