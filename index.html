@@ -1673,6 +1673,61 @@ header{background:radial-gradient(120% 90% at 85% 0%,rgba(227,6,19,.16),transpar
 #pembuka span{font:700 14px var(--font-mono);letter-spacing:.2em;text-transform:uppercase;color:#fff;animation:denyut 1.6s ease-in-out infinite}
 @keyframes denyut{50%{opacity:.35}}
 </style>
+<!-- Pengumuman -->
+<style>
+#annBtn{position:fixed;right:14px;bottom:140px;z-index:150;height:44px;padding:0 14px;border:1px solid var(--gold);border-radius:999px;background:var(--panel);color:var(--white);font:700 12px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+#annDot{display:none;position:absolute;top:-4px;right:-4px;width:12px;height:12px;border-radius:50%;background:var(--red)}
+#annBtn.baru #annDot{display:block}
+.ann{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.ann p{font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.ann small{display:block;font:10.5px var(--font-mono);color:var(--grey);margin:8px 0}
+.ann button{background:none;border:1px solid var(--gold);border-radius:999px;color:var(--white);font:700 12px var(--font-mono);padding:8px 14px;cursor:pointer}
+</style>
+<button type="button" id="annBtn">📢 Pengumuman<span id="annDot"></span></button>
+<div class="overlay" id="annOverlay">
+  <div class="bill-panel">
+    <div class="bill-head"><div class="bill-head-title">Pengumuman</div><button class="bill-close" id="annClose" aria-label="Tutup">✕</button></div>
+    <div id="annList"></div>
+  </div>
+</div>
+<script>
+(function(){
+  const el=id=>document.getElementById(id);
+  let list=[];
+  const terbaru=()=>list.length?list[0].ts:0;
+  const dilihat=()=>{ try{return Number(localStorage.getItem('vbs_ann_seen'))||0}catch(e){return 0} };
+  const tandai=()=>{ try{localStorage.setItem('vbs_ann_seen',terbaru())}catch(e){} el('annBtn').classList.remove('baru'); };
+  function render(){
+    const box=el('annList'); box.textContent='';
+    if(!list.length){ box.innerHTML='<div class="review-empty">Belum ada pengumuman.</div>'; return; }
+    list.forEach(a=>{
+      const card=document.createElement('div'); card.className='ann';
+      const p=document.createElement('p'); p.textContent=a.text;
+      const t=document.createElement('small'); t.textContent=a.ts?new Date(a.ts).toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+      const b=document.createElement('button'); b.type='button'; b.textContent='↩ Balas ke chat';
+      b.onclick=()=>{
+        el('annOverlay').classList.remove('open');
+        if(!el('chatPanel').classList.contains('open')) el('chatFab').click();
+        const q=a.text.replace(/\s+/g,' ');
+        el('buyerInput').value='↪ "'+(q.length>60?q.slice(0,60)+'…':q)+'" : ';
+        setTimeout(()=>el('buyerInput').focus(),350);
+      };
+      card.append(p,t,b); box.appendChild(card);
+    });
+  }
+  const asli=window.applyStore;
+  window.applyStore=v=>{
+    asli(v);
+    list=Object.values((v&&v.announcements)||{}).filter(a=>a&&a.text).sort((a,b)=>(b.ts||0)-(a.ts||0));
+    render();
+    if(el('annOverlay').classList.contains('open')) tandai();
+    else el('annBtn').classList.toggle('baru',terbaru()>dilihat());
+  };
+  el('annBtn').onclick=()=>{ render(); el('annOverlay').classList.add('open'); tandai(); };
+  el('annClose').onclick=()=>el('annOverlay').classList.remove('open');
+  el('annOverlay').onclick=e=>{ if(e.target.id==='annOverlay') el('annOverlay').classList.remove('open'); };
+})();
+</script>
 <div id="pembuka" role="button" tabindex="0"><svg viewBox="0 0 120 120" width="130" height="130" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="#0b0704" stroke="#c9973f" stroke-width="3"/><circle cx="60" cy="60" r="48" fill="none" stroke="#c9973f" stroke-width="1"/><path d="M28 34H48L60 70L72 34H92L70 92H50Z" fill="#e30613" stroke="#f6ead2" stroke-width="2" stroke-linejoin="round"/></svg><b>Vince <em>BloxStore</em></b><small>Cepat · Amanah · Ramah</small><span>Ketuk untuk masuk ♪</span></div>
 <script>
 (function(){
