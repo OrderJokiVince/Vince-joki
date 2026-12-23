@@ -284,7 +284,15 @@ body{background:radial-gradient(90% 50% at 50% 0%,#2a190d,transparent 70%) fixed
     <div class="shopmsg" id="shopMsg"></div>
 
     <div class="card">
-      <h3>Diskon &amp; Pengumuman</h3>
+      <h3>Pengumuman</h3>
+      <p class="hint">Tampil di tombol <b>Pengumuman</b> untuk semua pembeli. Balasan mereka masuk ke chat biasa.</p>
+      <input class="field" id="annText" type="text" maxlength="400" placeholder="Tulis pengumuman…">
+      <button class="btn" id="annSend" type="button">Kirim Pengumuman</button>
+      <div id="annAdmList"></div>
+    </div>
+
+    <div class="card">
+      <h3>Diskon</h3>
       <p class="hint">Diskon berlaku untuk <b>semua menu</b>. Harga di toko otomatis terpotong, ada banner pengumuman di halaman utama, dan bill pembeli ikut memakai harga diskon.</p>
       <label class="switch"><input type="checkbox" id="discActive"><span>Diskon aktif</span></label>
       <label class="lbl" for="discPercent">Diskon (%)</label>
@@ -950,7 +958,37 @@ function setCatValue(name){
   if (hit){ sel.value = hit.value; return; }
   if (name){ const o = document.createElement("option"); o.value = name; o.textContent = name; sel.appendChild(o); sel.value = name; }
 }
+function renderAnn(){
+  const box = g("annAdmList");
+  box.textContent = "";
+  Object.entries(storeData.announcements || {}).sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0)).forEach(([key, a]) => {
+    const row = document.createElement("div"); row.className = "x-row";
+    const txt = document.createElement("div"); txt.className = "x-main"; txt.textContent = a.text || "";
+    const del = document.createElement("button"); del.type = "button"; del.className = "tbtn"; del.textContent = "Hapus";
+    del.onclick = async () => {
+      if (!confirm("Hapus pengumuman ini?")) return;
+      try { await remove(ref(db, "store/announcements/" + key)); logAct("pengumuman", "Menghapus pengumuman"); }
+      catch (err){ console.error(err); shopMsg("Gagal menghapus pengumuman."); }
+    };
+    row.append(txt, del); box.appendChild(row);
+  });
+}
+g("annSend").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin) return;
+  const text = g("annText").value.trim().slice(0, 400);
+  if (!text){ shopMsg("Tulis pengumumannya dulu."); return; }
+  try {
+    await set(push(ref(db, "store/announcements")), { text, ts: serverTimestamp() });
+    g("annText").value = "";
+    logAct("pengumuman", "Mengirim pengumuman: " + text.slice(0, 80));
+    shopMsg("✓ Pengumuman terkirim");
+  } catch (err){
+    console.error(err);
+    shopMsg("Gagal mengirim pengumuman — perbarui Rules database.");
+  }
+});
 function renderShop(){
+  renderAnn();
   const d = storeData.discount || {};
   if (!discDirty){
     g("discActive").checked = d.active === true;
