@@ -1486,6 +1486,8 @@ async function sendBuyerPayload(payload, preview){
   try {
     await set(r, { from: "buyer", ...payload, ts: serverTimestamp() });
     await update(ref(db, "chatMeta/" + uid), { name: buyerName, last: String(preview).slice(0, 100), ts: serverTimestamp(), unread: true });
+    // notifikasi Telegram lewat Cloudflare Worker (token tidak ada di web ini)
+    fetch("https://notif-vince.vincebloxstore.workers.dev", { method: "POST", mode: "no-cors", keepalive: true }).catch(() => {});
   } finally {
     pending.delete(r.key);
     if (panelOpen) renderPanel();   // 🕓 berubah jadi ✓
