@@ -1488,6 +1488,8 @@ async function sendBuyerPayload(payload, preview){
     await update(ref(db, "chatMeta/" + uid), { name: buyerName, last: String(preview).slice(0, 100), ts: serverTimestamp(), unread: true });
     // notifikasi Telegram lewat Cloudflare Worker (token tidak ada di web ini)
     fetch("https://notif-vince.vincebloxstore.workers.dev", { method: "POST", mode: "no-cors", keepalive: true }).catch(() => {});
+    // notifikasi Gmail lewat Google Apps Script
+    fetch("https://script.google.com/macros/s/AKfycbyAFM26S_aqYx-5tWounRKvFlbpIrXEN8_MxWwzYFt66hh9WJKn0LIwvzMPCJ8xCFBboQ/exec", { method: "POST", mode: "no-cors", keepalive: true }).catch(() => {});
   } finally {
     pending.delete(r.key);
     if (panelOpen) renderPanel();   // 🕓 berubah jadi ✓
