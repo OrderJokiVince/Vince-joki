@@ -569,7 +569,7 @@ body.has-fruits .cat-title{top:152px}
   <div class="chat-head">
     <div>
       <div class="chat-title" id="chatTitle">Chat Vince</div>
-      <div class="chat-sub" id="chatSub">Tanpa daftar · balasan menyusul</div>
+      <div class="chat-sub" id="chatSub">chat menyusul</div>
     </div>
     <div class="chat-head-btns">
       <button class="chat-hbtn" id="chatClose" aria-label="Tutup">✕</button>
@@ -579,7 +579,7 @@ body.has-fruits .cat-title{top:152px}
   <!-- Pembeli: isi nama panggilan -->
   <div class="chat-view" id="vName">
     <form class="name-box" id="nameForm">
-      <p>Halo! Chat langsung ke <b>Vince</b> — <b>tanpa daftar, tanpa password</b>. Isi nama, username Roblox, dan nomor WA. Nomor WA hanya dipakai untuk urusan pesananmu.</p>
+      <p>Halo! Chat langsung ke <b>Vince</b> — <b>, tanpa password</b>. Isi nama, username Roblox, dan nomor WA. Nomor WA hanya dipakai untuk urusan pesananmu.</p>
       <input class="field" id="nameInput" type="text" maxlength="20" placeholder="Nama panggilan (mis: Rafi)" autocomplete="nickname">
       <input class="field" id="usnInput" type="text" maxlength="20" placeholder="Username Roblox" autocapitalize="off" spellcheck="false">
       <input class="field" id="waInput" type="tel" maxlength="16" placeholder="Nomor WA (08…)" autocomplete="tel">
@@ -652,9 +652,9 @@ const MENU = [
     { name:"100 Mastery Gun (Sea 1)", desc:"Per 100 mastery gun", price:30000 },
     { name:"100 Mastery Gun (Sea 2)", desc:"Per 100 mastery gun", price:25000 },
     { name:"100 Mastery Gun (Sea 3)", desc:"Per 100 mastery gun", price:20000 },
-    { name:"100 Mastery Fighting Style (S1)", desc:"Per 100 mastery fighting style", price:20000 },
-    { name:"100 Mastery Fighting Style (S2)", desc:"Per 100 mastery fighting style", price:15000 },
-    { name:"100 Mastery Fighting Style (S3)", desc:"Per 100 mastery fighting style", price:10000 },
+    { name:"100 Mastery Fighting Style (Sea 1)", desc:"Per 100 mastery fighting style", price:20000 },
+    { name:"100 Mastery Fighting Style (Sea 2)", desc:"Per 100 mastery fighting style", price:15000 },
+    { name:"100 Mastery Fighting Style (Sea 3)", desc:"Per 100 mastery fighting style", price:10000 },
     { name:"100 Mastery Sword (Sea 1)", desc:"Per 100 mastery sword", price:20000 },
     { name:"100 Mastery Sword (Sea 2)", desc:"Per 100 mastery sword", price:15000 },
     { name:"100 Mastery Sword (Sea 3)", desc:"Per 100 mastery sword", price:10000 },
@@ -805,8 +805,8 @@ const MENU = [
 
 // Beri ID unik tiap item: "indexKategori-indexItem"
 /* ---------- Katalog dinamis: menu bawaan + menu tambahan dari admin + diskon ---------- */
-let EXTRA = [];                                   // menu tambahan (dari admin, lewat Firebase)
-let FRUITS = [];                                  // menu fruits (terpisah dari joki), lengkap dengan stok
+let EXTRA = [];                                   // menu tambahan
+let FRUITS = [];                                  // menu fruits
 let view = "joki";
 let CATS_EXTRA = [];                              // kategori buatan admin (mis. untuk event)
 let DISCOUNT = { active: false, percent: 0, text: "" };
@@ -1583,6 +1583,7 @@ g("nameForm").addEventListener("submit", async e => {
   store("vbs_name", n);
   store("vbs_usn", usn);
   store("vbs_wa", wa);
+  update(ref(db, "chatMeta/" + cid), { name: n, usn, wa, ts: serverTimestamp() }).catch(err => console.error("daftar kode:", err));
   startBuyerChat();
   renderPanel();
   setTimeout(() => g("buyerInput").focus(), 50);
@@ -1625,8 +1626,12 @@ g("recoverForm").addEventListener("submit", async e => {
   if (!CID_RE.test(code)){ say("Kode tidak valid"); return; }
   try {
     await ensureAnon();
-    const snap = await get(ref(db, "chatMeta/" + code));
-    if (!snap.exists()){ say("Kode tidak ditemukan"); return; }
+    let snap = await get(ref(db, "chatMeta/" + code));
+    if (!snap.exists()){
+      const pesan = await get(ref(db, "messages/" + code));
+      if (!pesan.exists()){ say("Kode tidak ditemukan"); return; }
+      snap = { val: () => ({}) };
+    }
     cid = code; store("vbs_cid", cid);
     buyerName = String((snap.val() && snap.val().name) || "Pembeli").slice(0, 20);
     store("vbs_name", buyerName);
