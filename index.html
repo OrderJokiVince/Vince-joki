@@ -1343,6 +1343,8 @@ function billBefore(m){
 }
 function waLink(html, m){
   if (m.from !== "admin") return html;
+  html = html.replace(/\*([^*\n]+)\*/g, "<b>$1</b>");
+  if (!m.text.includes("Proses di WA")) return html;
   const bill = billBefore(m);
   const url = "https://wa.me/" + WA_NUMBER + (bill ? "?text=" + encodeURIComponent("Halo Vince, pembayaran sudah selesai. Ini bill saya:\n\n" + bill) : "");
   return html.replace(/087720390556/g, n => `<a href="${esc(url)}" target="_blank" rel="noopener" style="color:inherit;font-weight:700;text-decoration:underline">${n}</a>`);
