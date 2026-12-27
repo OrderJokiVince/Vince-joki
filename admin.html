@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -267,7 +268,8 @@ body{background:radial-gradient(90% 50% at 50% 0%,#2a190d,transparent 70%) fixed
       <div class="conv-name" id="convName"></div>
     </div>
     <div class="tools" id="tools"></div>
-    <div class="msgs" id="msgs"><div class="msgs-empty">Pilih percakapan di daftar sebelah kiri.</div></div>
+    <div id="buyerInfo" hidden style="padding:8px 16px;border-bottom:1px solid var(--line);font:12px var(--font-mono);word-break:break-all"></div>
+      <div class="msgs" id="msgs"><div class="msgs-empty">Pilih percakapan di daftar sebelah kiri.</div></div>
     <div style="padding:8px 14px 0"><button type="button" class="tbtn" id="askReview">⭐ Minta Review</button></div>
       <div class="quick" id="quick"></div>
     <form class="reply" id="replyForm" autocomplete="off">
@@ -599,7 +601,20 @@ function passes(c){
     default:       return true;
   }
 }
+function showBuyerInfo(){
+  const box = g("buyerInfo");
+  const c = active && chats.find(x => x.uid === active.uid);
+  box.hidden = !c || !(c.usn || c.wa);
+  if (box.hidden) return;
+  box.textContent = "👤 " + (c.usn || "-") + "  ·  📱 ";
+  const num = String(c.wa || "").replace(/\D/g, "").replace(/^0/, "62");
+  const a = document.createElement("a");
+  a.href = "https://wa.me/" + num; a.target = "_blank"; a.rel = "noopener";
+  a.style.color = "inherit"; a.textContent = c.wa || "-";
+  box.appendChild(a);
+}
 function renderList(){
+  showBuyerInfo();
   g("filters").innerHTML = FILTERS.map(([k, t]) =>
     `<button type="button" class="f-chip ${filter === k ? "active" : ""}" data-f="${k}">${t}</button>`).join("");
   const box = g("rows");
@@ -799,6 +814,7 @@ g("list").addEventListener("click", e => {
 });
 function openConv(uid, name){
   active = { uid, name };
+  setTimeout(showBuyerInfo, 0);
   msgs = [];
   g("msgs").dataset.init = "";
   stopMsgs();
