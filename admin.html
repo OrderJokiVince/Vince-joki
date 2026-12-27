@@ -268,7 +268,8 @@ body{background:radial-gradient(90% 50% at 50% 0%,#2a190d,transparent 70%) fixed
     </div>
     <div class="tools" id="tools"></div>
     <div class="msgs" id="msgs"><div class="msgs-empty">Pilih percakapan di daftar sebelah kiri.</div></div>
-    <div class="quick" id="quick"></div>
+    <div style="padding:8px 14px 0"><button type="button" class="tbtn" id="askReview">⭐ Minta Review</button></div>
+      <div class="quick" id="quick"></div>
     <form class="reply" id="replyForm" autocomplete="off">
       <button type="button" class="attach" id="replyAttach" aria-label="Kirim foto">📷</button>
       <input type="file" id="replyFile" accept="image/*" hidden>
@@ -282,6 +283,18 @@ body{background:radial-gradient(90% 50% at 50% 0%,#2a190d,transparent 70%) fixed
 <section class="shop" id="shopView" hidden>
   <div class="shop-inner">
     <div class="shopmsg" id="shopMsg"></div>
+
+    <div class="card">
+      <h3>Status Toko</h3>
+      <p class="hint" id="closeInfo"></p>
+      <button class="btn" id="closeBtn" type="button">Tutup Toko</button>
+    </div>
+
+    <div class="card">
+      <h3>Review Pembeli</h3>
+      <p class="hint">Hapus hanya untuk spam atau kata kasar.</p>
+      <div id="revAdmList"></div>
+    </div>
 
     <div class="card">
       <h3>Pengumuman</h3>
@@ -849,6 +862,43 @@ g("back").addEventListener("click", () => {
 });
 
 /* ---------- balas / hapus ---------- */
+g("askReview").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin || !active) return;
+  if (!confirm("Kirim permintaan review ke pembeli ini?")) return;
+  const uid = active.uid, btn = g("askReview");
+  btn.disabled = true;
+  try {
+    const r = push(ref(db, "messages/" + uid));
+    await set(ref(db, "reviewTickets/" + r.key), true);
+    await set(r, { from: "admin", text: "Pesanan selesai! Makasih ya. Boleh kasih review?", review: true, ts: serverTimestamp() });
+    await update(ref(db, "chatMeta/" + uid), { last: "Vince: ⭐ Minta review", ts: serverTimestamp(), unread: false });
+    logAct("review", "Meminta review pembeli");
+  } catch (err){
+    console.error(err);
+    setStatus("Gagal meminta review — perbarui Rules database.");
+  } finally {
+    btn.disabled = false;
+  }
+});
+async function renderAdmReviews(){
+  const box = g("revAdmList");
+  try {
+    const data = await (await fetch(firebaseConfig.databaseURL + "/reviews.json")).json() || {};
+    box.textContent = "";
+    if (data.error){ box.textContent = "Perbarui Rules database."; return; }
+    Object.entries(data).sort((a, b) => b[1].ts - a[1].ts).forEach(([key, v]) => {
+      const row = document.createElement("div"); row.className = "x-row";
+      const txt = document.createElement("div"); txt.className = "x-main"; txt.textContent = "★".repeat(v.stars) + " " + v.name + ": " + (v.text || "");
+      const del = document.createElement("button"); del.type = "button"; del.className = "tbtn"; del.textContent = "Hapus";
+      del.onclick = async () => {
+        if (!confirm("Hapus review ini?")) return;
+        try { await remove(ref(db, "reviews/" + key)); logAct("review", "Menghapus review"); renderAdmReviews(); }
+        catch (err){ console.error(err); shopMsg("Gagal menghapus review."); }
+      };
+      row.append(txt, del); box.appendChild(row);
+    });
+  } catch (err){ console.error(err); }
+}
 g("replyForm").addEventListener("submit", async e => {
   e.preventDefault();
   if (!fbReady || !isAdmin || !active) return;
@@ -987,8 +1037,25 @@ g("annSend").addEventListener("click", async () => {
     shopMsg("Gagal mengirim pengumuman — perbarui Rules database.");
   }
 });
+g("closeBtn").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin) return;
+  const tutup = storeData.closed !== true;
+  if (!confirm(tutup ? "Tutup toko? Pembeli tidak bisa membuat pesanan." : "Buka toko lagi?")) return;
+  try {
+    await set(ref(db, "store/closed"), tutup);
+    logAct("toko", tutup ? "Menutup toko" : "Membuka toko");
+    shopMsg(tutup ? "✓ Toko ditutup" : "✓ Toko dibuka");
+  } catch (err){
+    console.error(err);
+    shopMsg("Gagal mengubah status toko — perbarui Rules database.");
+  }
+});
 function renderShop(){
+  const tutup = storeData.closed === true;
+  g("closeInfo").textContent = tutup ? "Sekarang: TUTUP. Pembeli hanya bisa melihat menu." : "Sekarang: BUKA.";
+  g("closeBtn").textContent = tutup ? "Buka Toko" : "Tutup Toko";
   renderAnn();
+  renderAdmReviews();
   const d = storeData.discount || {};
   if (!discDirty){
     g("discActive").checked = d.active === true;
