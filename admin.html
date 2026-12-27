@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -269,8 +268,16 @@ body{background:radial-gradient(90% 50% at 50% 0%,#2a190d,transparent 70%) fixed
     </div>
     <div class="tools" id="tools"></div>
     <div id="buyerInfo" hidden style="padding:8px 16px;border-bottom:1px solid var(--line);font:12px var(--font-mono);word-break:break-all"></div>
+      <div id="doneForm" hidden style="padding:10px 14px;border-bottom:1px solid var(--line)">
+        <input class="field" id="dUser" maxlength="30" placeholder="User">
+        <input class="field" id="dJoki" maxlength="160" placeholder="Joki">
+        <input class="field" id="dHarga" maxlength="20" placeholder="Harga (angka, mis: 85.000)">
+        <input class="field" id="dLama" maxlength="30" placeholder="Pengerjaan (mis: 2 jam)">
+        <button type="button" class="btn" id="dSend">Kirim Done</button>
+        <button type="button" class="tbtn" id="dBatal">Batal</button>
+      </div>
       <div class="msgs" id="msgs"><div class="msgs-empty">Pilih percakapan di daftar sebelah kiri.</div></div>
-    <div style="padding:8px 14px 0"><button type="button" class="tbtn" id="askReview">⭐ Minta Review</button></div>
+    <div style="padding:8px 14px 0"><button type="button" class="tbtn" id="askReview">⭐ Minta Review</button> <button type="button" class="tbtn" id="btnDone">✅ Done</button> <button type="button" class="tbtn" id="btnPay">💳 Pembayaran</button></div>
       <div class="quick" id="quick"></div>
     <form class="reply" id="replyForm" autocomplete="off">
       <button type="button" class="attach" id="replyAttach" aria-label="Kirim foto">📷</button>
@@ -915,6 +922,36 @@ async function renderAdmReviews(){
     });
   } catch (err){ console.error(err); }
 }
+const PAY_TEXT = ["*METODE PEMBAYARAN ✅*", "", "*DANA*", "✅ 087720390556", "", "*GOPAY*", "✅ 087720390556", "", "*OVO*", "✅ 087720390556", "", "*SHOPEE-PAY*", "✅ 087720390556", "", "*QRIS*", "✅ Admin 0.5%", "", "", "*SELAIN PEMBAYARAN DIATAS = PALSU/CLONE❗*"].join("\n");
+async function sendTemplate(text, preview){
+  try { await sendAdmin({ text }, preview); return true; }
+  catch (err){ console.error(err); setStatus("Gagal mengirim pesan."); return false; }
+}
+g("btnPay").addEventListener("click", () => {
+  if (!fbReady || !isAdmin || !active) return;
+  if (confirm("Kirim metode pembayaran ke pembeli ini?")) sendTemplate(PAY_TEXT, "💳 Metode pembayaran");
+});
+let doneUid = "";
+g("btnDone").addEventListener("click", () => {
+  if (!active) return;
+  doneUid = active.uid;
+  const c = chats.find(x => x.uid === active.uid) || {};
+  const all = msgs.filter(m => m.from === "buyer" && m.text).map(m => m.text).join("\n");
+  const bill = all.slice(Math.max(0, all.lastIndexOf("Tiket:")));
+  g("dUser").value = c.usn || c.name || "";
+  g("dJoki").value = [...bill.matchAll(/│ \d+\. (.+?) \| Rp/g)].map(x => x[1]).join(", ").slice(0, 160);
+  g("dHarga").value = (bill.match(/TOTAL: Rp([\d.]+)/) || [])[1] || "";
+  g("dLama").value = "";
+  g("doneForm").hidden = false;
+});
+g("dBatal").addEventListener("click", () => { g("doneForm").hidden = true; });
+g("dSend").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin || !active) return;
+  if (active.uid !== doneUid){ g("doneForm").hidden = true; return; }
+  const v = id => g(id).value.trim() || "-";
+  const text = ["╭━━━━━━━━━━━━━━╮", " ✅ JOKI DONE", "╰━━━━━━━━━━━━━━╯", "👤 User : " + v("dUser"), "⚔️ Joki : " + v("dJoki"), "💰 Harga : Rp " + v("dHarga"), "⏱️ Pengerjaan : " + v("dLama"), "✅ STATUS: SELESAI", "🙏 Terima kasih sudah order!"].join("\n");
+  if (await sendTemplate(text, "✅ Joki done")) g("doneForm").hidden = true;
+});
 g("replyForm").addEventListener("submit", async e => {
   e.preventDefault();
   if (!fbReady || !isAdmin || !active) return;
