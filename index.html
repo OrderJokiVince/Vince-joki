@@ -2009,5 +2009,40 @@ section[style]{background:#fff;border:3px solid #111!important;box-shadow:6px 6p
 .msg.them .bubble,.msg.them .bubble *:not(button){color:#111!important}
 .msg.me .bubble,.msg.me .bubble *{color:#fff!important}
 </style>
+<!-- Grafik beat lagu -->
+<canvas id="beat" aria-hidden="true" style="position:fixed;left:50%;transform:translateX(-50%);bottom:64px;width:100%;max-width:640px;height:44px;z-index:90;pointer-events:none"></canvas>
+<script>
+(function(){
+  const m=document.getElementById('musik'), c=document.getElementById('beat'), g=c.getContext('2d');
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC) return;
+  let ctx, an, data;
+  function gambar(){
+    const bar=document.getElementById('cartbar');
+    if(bar) c.style.bottom=bar.offsetHeight+'px';
+    const w=c.width=c.clientWidth, h=c.height=c.clientHeight;
+    an.getByteFrequencyData(data);
+    const n=32, lebar=w/n;
+    for(let i=0;i<n;i++){
+      const t=data[i]/255, tinggi=t*t*h;
+      g.fillStyle=i%2?'#111':'#e30613';
+      g.fillRect(i*lebar+1,h-tinggi,lebar-2,tinggi);
+    }
+    if(!m.paused) requestAnimationFrame(gambar); else g.clearRect(0,0,w,h);
+  }
+  function mulai(){
+    if(!ctx){
+      ctx=new AC();
+      an=ctx.createAnalyser(); an.fftSize=128; an.smoothingTimeConstant=.75;
+      data=new Uint8Array(an.frequencyBinCount);
+      ctx.createMediaElementSource(m).connect(an);
+      an.connect(ctx.destination);
+    }
+    ctx.resume();
+  }
+  ['pembuka','vinyl'].forEach(id=>{const el=document.getElementById(id); if(el) el.addEventListener('click',mulai);});
+  m.addEventListener('play',()=>{ if(ctx){ ctx.resume(); requestAnimationFrame(gambar); } });
+})();
+</script>
 </body>
 </html>
