@@ -444,6 +444,7 @@ body.has-fruits .cat-title{top:152px}
     <div class="vtabs" id="vtabs">
       <button type="button" class="vtab on" data-view="joki">⚔ Joki</button>
       <button type="button" class="vtab" data-view="fruit">🍎 Fruits</button>
+      <button type="button" class="vtab" data-view="review">⭐ Review</button>
     </div>
     <div id="jokiCtl">
     <div class="search-wrap">
@@ -456,12 +457,9 @@ body.has-fruits .cat-title{top:152px}
   <!-- ================= MENU ================= -->
   <main class="menu" id="menu"></main>
   <main class="menu" id="fruitMenu" hidden></main>
+  <main class="menu" id="reviewMenu" hidden><section class="cat-block"><div class="cat-title fruit-title">⭐ Review Pembeli</div><div id="rvRows"><div class="empty-state">⭐<br><br>Belum ada review.</div></div></section></main>
 
   <!-- ================= PERTANYAAN UMUM ================= -->
-  <section id="reviews" hidden>
-    <div class="rv-head"><span>💬 Feedback</span><h2>Reviews</h2><p>Kata pembeli tentang Vince BloxStore.</p></div>
-    <div id="rvRows"></div>
-  </section>
 
   <section class="faq" id="faq">
     <div class="faq-head">Pertanyaan Umum</div>
@@ -1174,12 +1172,13 @@ function renderFruits(){
   box.innerHTML = html + `</section>`;
 }
 function setView(v){
-  view = v === "fruit" ? "fruit" : "joki";
+  view = v === "fruit" || v === "review" ? v : "joki";
   $("#vtabs").classList.add("show");
   document.body.classList.add("has-fruits");
   $("#jokiCtl").hidden = view !== "joki";
   $("#menu").hidden = view !== "joki";
   $("#fruitMenu").hidden = view !== "fruit";
+  $("#reviewMenu").hidden = view !== "review";
   document.querySelectorAll(".vtab").forEach(b => b.classList.toggle("on", b.dataset.view === view));
 }
 function refreshAll(){
@@ -1678,12 +1677,11 @@ g("rvSend").addEventListener("click", async () => {
   }
 });
 function renderReviews(data){
-  const list = Object.values(data).filter(v => v && v.stars).sort((a, b) => b.ts - a.ts).slice(0, 30);
-  g("reviews").hidden = !list.length;
-  const card = v => `<div class="rv-card"><div class="rv-stars">${"★".repeat(Math.min(5, v.stars))}</div><p>${esc(v.text || "")}</p><small>${esc(v.name)}<br><b>${new Date(v.ts).toLocaleDateString("id-ID", {day:"2-digit", month:"short", year:"numeric"})}</b></small></div>`;
-  const jalan = list.length >= 4;
-  const row = (arr, cls) => `<div class="rv-line"><div class="rv-track ${cls}">${arr.map(card).join("")}${cls ? arr.map(card).join("") : ""}</div></div>`;
-  g("rvRows").innerHTML = jalan ? row(list, "a") + (list.length >= 8 ? row([...list].reverse(), "b") : "") : row(list, "");
+  const list = Object.values(data).filter(v => v && v.stars).sort((a, b) => b.ts - a.ts).slice(0, 50);
+  g("rvRows").innerHTML = list.length ? list.map(v => {
+    const n = Math.min(5, v.stars);
+    return `<div class="item"><div class="item-info"><div class="item-name">${esc(v.name)}</div>${v.text ? `<div class="item-desc">${esc(v.text)}</div>` : ""}<div class="rv-stars">${"★".repeat(n)}<span>${"★".repeat(5 - n)}</span></div><div class="item-desc">${new Date(v.ts).toLocaleDateString("id-ID", {day:"2-digit", month:"short", year:"numeric"})}</div></div></div>`;
+  }).join("") : `<div class="empty-state">⭐<br><br>Belum ada review.</div>`;
 }
 
 /* ---------- sambungkan ke Firebase ---------- */
@@ -1807,19 +1805,9 @@ body.toko-tutup .add-btn,body.toko-tutup .stepper,body.toko-tutup .soldout,body.
 })();
 </script>
 <style>
-#reviews{padding:26px 0 18px;background:radial-gradient(80% 60% at 50% 0%,rgba(227,6,19,.18),transparent 75%);overflow:hidden}
-.rv-head{text-align:center;padding:0 16px 18px}
-.rv-head span{display:inline-block;border:1px solid var(--red-deep);border-radius:999px;padding:5px 12px;font:700 11px var(--font-mono);color:var(--red)}
-.rv-head h2{font:700 34px var(--font-body);color:#ff8a90;margin:10px 0 6px}
-.rv-head p{font-size:13px;color:var(--grey)}
-.rv-line{overflow:hidden;margin-bottom:10px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
-.rv-track{display:flex;width:max-content;margin:0 auto}
-.rv-track.a{animation:scroll 30s linear infinite}
-.rv-track.b{animation:scroll 36s linear infinite reverse}
-.rv-card{width:200px;margin-right:10px;padding:12px;border-radius:12px;background:linear-gradient(135deg,#4a0b0f,#2a080a);display:flex;flex-direction:column;gap:8px}
-.rv-stars{color:#ffd43b;text-align:right;letter-spacing:2px}
-.rv-card p{font-size:13px;line-height:1.45;flex:1;word-break:break-word}
-.rv-card small{font-size:11.5px;color:var(--grey);line-height:1.6}
+.rv-stars{color:var(--gold);letter-spacing:3px;margin-top:8px}
+.rv-stars span{color:var(--line)}
+#reviewMenu .item-desc{font-size:13px;word-break:break-word}
 .rv-ask{display:block;margin-top:8px;padding:9px 14px;border:0;border-radius:999px;background:var(--red);color:#fff;font-weight:700;cursor:pointer}
 #rvOverlay{z-index:300}
 #rvStars{display:flex;justify-content:center;gap:6px;margin-bottom:14px}
