@@ -579,8 +579,10 @@ body.has-fruits .cat-title{top:152px}
   <!-- Pembeli: isi nama panggilan -->
   <div class="chat-view" id="vName">
     <form class="name-box" id="nameForm">
-      <p>Halo! Chat langsung ke <b>Vince</b> — <b>tanpa daftar, tanpa password</b>. Cukup isi nama panggilan.</p>
+      <p>Halo! Chat langsung ke <b>Vince</b> — <b>tanpa daftar, tanpa password</b>. Isi nama, username Roblox, dan nomor WA. Nomor WA hanya dipakai untuk urusan pesananmu.</p>
       <input class="field" id="nameInput" type="text" maxlength="20" placeholder="Nama panggilan (mis: Rafi)" autocomplete="nickname">
+      <input class="field" id="usnInput" type="text" maxlength="20" placeholder="Username Roblox" autocapitalize="off" spellcheck="false">
+      <input class="field" id="waInput" type="tel" maxlength="16" placeholder="Nomor WA (08…)" autocomplete="tel">
       <button class="btn btn-red" type="submit">Mulai Chat</button>
     </form>
     <div class="recover">
@@ -1422,7 +1424,7 @@ function renderPanel(){
   g("chatTitle").textContent = "Chat Vince";
   g("codeVal").textContent = showCid(cid);
   g("chatSub").textContent = "Tanpa daftar · balasan menyusul";
-  if (!buyerName) showView("vName");
+  if (!buyerName || !load("vbs_wa")){ showView("vName"); if (!g("nameInput").value) g("nameInput").value = buyerName; }
   else { showView("vBuyer"); paint("buyerMsgs", msgHTML(buyerMsgs)); }
   if (!fbReady){
     if (!fbError) g("chatSub").textContent = "Menyambungkan…";
@@ -1492,7 +1494,7 @@ async function sendBuyerPayload(payload, preview){
   pending.add(r.key);
   try {
     await set(r, { from: "buyer", ...payload, ts: serverTimestamp() });
-    await update(ref(db, "chatMeta/" + uid), { name: buyerName, last: String(preview).slice(0, 100), ts: serverTimestamp(), unread: true });
+    await update(ref(db, "chatMeta/" + uid), { name: buyerName, usn: load("vbs_usn"), wa: load("vbs_wa"), last: String(preview).slice(0, 100), ts: serverTimestamp(), unread: true });
     // notifikasi Gmail lewat Google Apps Script
     // notifikasi Telegram lewat Cloudflare Worker (token tidak ada di web ini)
     fetch("https://notif-vince.vincebloxstore.workers.dev", { method: "POST", mode: "no-cors", keepalive: true, body: JSON.stringify({ nama: buyerName, pesan: String(preview).slice(0, 200) }) }).catch(() => {});
@@ -1556,9 +1558,9 @@ window.sendBillToChat = async text => {
   if (needFb()) return;
   if (typeof window.closeBill === "function") window.closeBill();
   openPanel();
-  if (!buyerName){
+  if (!buyerName || !load("vbs_wa")){
     pendingBill = text;
-    say("Isi nama dulu — pesanan otomatis terkirim");
+    say("Isi data dulu — pesanan otomatis terkirim");
     return;
   }
   await deliverBill(text);
@@ -1569,10 +1571,15 @@ g("nameForm").addEventListener("submit", async e => {
   if (needFb()) return;
   const n = g("nameInput").value.trim().slice(0, 20);
   if (!n){ say("Isi nama panggilan dulu ya"); return; }
+  const usn = g("usnInput").value.trim().slice(0, 20), wa = g("waInput").value.replace(/[^0-9+]/g, "");
+  if (!usn){ say("Isi username Roblox dulu ya"); return; }
+  if (!/^\+?\d{9,15}$/.test(wa)){ say("Nomor WA belum benar"); return; }
   try { await ensureAnon(); }
   catch (err){ console.error(err); say("Chat belum aktif — coba lagi nanti"); return; }
   buyerName = n;
   store("vbs_name", n);
+  store("vbs_usn", usn);
+  store("vbs_wa", wa);
   startBuyerChat();
   renderPanel();
   setTimeout(() => g("buyerInput").focus(), 50);
@@ -1620,6 +1627,8 @@ g("recoverForm").addEventListener("submit", async e => {
     cid = code; store("vbs_cid", cid);
     buyerName = String((snap.val() && snap.val().name) || "Pembeli").slice(0, 20);
     store("vbs_name", buyerName);
+    store("vbs_usn", String(snap.val().usn || ""));
+    store("vbs_wa", String(snap.val().wa || ""));
     lastMarked = 0;
     startBuyerChat();
     renderPanel();
