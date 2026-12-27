@@ -458,6 +458,11 @@ body.has-fruits .cat-title{top:152px}
   <main class="menu" id="fruitMenu" hidden></main>
 
   <!-- ================= PERTANYAAN UMUM ================= -->
+  <section id="reviews" hidden>
+    <div class="rv-head"><span>💬 Feedback</span><h2>Reviews</h2><p>Kata pembeli tentang Vince BloxStore.</p></div>
+    <div id="rvRows"></div>
+  </section>
+
   <section class="faq" id="faq">
     <div class="faq-head">Pertanyaan Umum</div>
     <details class="faq-item">
@@ -1345,7 +1350,10 @@ function bubbleHTML(m){
   const isImg = typeof m.img === "string" && m.img.startsWith("data:image/");
   const inner = (isImg ? `<img class="pic" src="${esc(m.img)}" alt="foto">` : "")
               + (m.text ? `<div class="${isImg ? "cap" : ""}">${waLink(esc(m.text), m)}</div>` : "");
-  return `<div class="bubble ${isImg ? "has-img" : ""}">${inner}</div>`;
+  const ask = m.from === "admin" && m.review === true
+    ? (load("vbs_rv_" + m.key) ? `<div style="margin-top:8px;font-weight:700">✓ Review terkirim</div>`
+      : `<button type="button" class="rv-ask" data-review="${esc(m.key)}">⭐ Beri Review</button>`) : "";
+  return `<div class="bubble ${isImg ? "has-img" : ""}">${inner}${ask}</div>`;
 }
 function tickHTML(m, otherReadAt, pending, word){
   if (pending.has(m.key)) return `<span class="tick wait">🕓${word ? " Mengirim…" : ""}</span>`;
@@ -1640,6 +1648,44 @@ function startStoreWatch(){
   }, err => console.error("store:", err));
 }
 
+/* ---------- review pembeli ---------- */
+let rvId = "", rvStars = 0;
+function paintStars(){ document.querySelectorAll("#rvStars button").forEach((b, i) => b.classList.toggle("on", i < rvStars)); }
+document.addEventListener("click", e => {
+  const ask = e.target.closest("[data-review]");
+  if (ask){ rvId = ask.dataset.review; rvStars = 0; paintStars(); g("rvText").value = ""; g("rvOverlay").classList.add("open"); return; }
+  const star = e.target.closest("#rvStars button");
+  if (star){ rvStars = Number(star.dataset.n); paintStars(); }
+  if (e.target.id === "rvClose" || e.target.id === "rvOverlay") g("rvOverlay").classList.remove("open");
+});
+g("rvSend").addEventListener("click", async () => {
+  if (needFb()) return;
+  if (!rvStars){ say("Pilih bintangnya dulu ya"); return; }
+  const btn = g("rvSend");
+  btn.disabled = true;
+  try {
+    await ensureAnon();
+    await set(ref(db, "reviews/" + rvId), { name: buyerName || "Pembeli", stars: rvStars, text: g("rvText").value.trim().slice(0, 200), ts: serverTimestamp() });
+    store("vbs_rv_" + rvId, "1");
+    g("rvOverlay").classList.remove("open");
+    renderPanel();
+    say("✓ Makasih reviewnya!");
+  } catch (err){
+    console.error(err);
+    say("Gagal mengirim review");
+  } finally {
+    btn.disabled = false;
+  }
+});
+function renderReviews(data){
+  const list = Object.values(data).filter(v => v && v.stars).sort((a, b) => b.ts - a.ts).slice(0, 30);
+  g("reviews").hidden = !list.length;
+  const card = v => `<div class="rv-card"><div class="rv-stars">${"★".repeat(Math.min(5, v.stars))}</div><p>${esc(v.text || "")}</p><small>${esc(v.name)}<br><b>${new Date(v.ts).toLocaleDateString("id-ID", {day:"2-digit", month:"short", year:"numeric"})}</b></small></div>`;
+  const jalan = list.length >= 4;
+  const row = (arr, cls) => `<div class="rv-line"><div class="rv-track ${cls}">${arr.map(card).join("")}${cls ? arr.map(card).join("") : ""}</div></div>`;
+  g("rvRows").innerHTML = jalan ? row(list, "a") + (list.length >= 8 ? row([...list].reverse(), "b") : "") : row(list, "");
+}
+
 /* ---------- sambungkan ke Firebase ---------- */
 try {
   const B = "https://www.gstatic.com/firebasejs/10.12.2/";
@@ -1657,6 +1703,7 @@ try {
   fbReady = true;
   startAuthWatch();
   startStoreWatch();
+  onValue(ref(db, "reviews"), snap => renderReviews(snap.val() || {}), err => console.error("reviews:", err));
 } catch (err){
   fbError = err;
   console.error("Firebase gagal dimuat:", err);
@@ -1732,6 +1779,61 @@ header{background:radial-gradient(120% 90% at 85% 0%,rgba(227,6,19,.16),transpar
   el('annOverlay').onclick=e=>{ if(e.target.id==='annOverlay') el('annOverlay').classList.remove('open'); };
 })();
 </script>
+<!-- Tutup toko -->
+<style>
+#tutupInfo{display:none;margin:14px 16px;padding:16px;border:2px solid var(--red);text-align:center;font:700 13px var(--font-mono);letter-spacing:.08em;line-height:1.7}
+body.toko-tutup #tutupInfo{display:block}
+body.toko-tutup .add-btn,body.toko-tutup .stepper,body.toko-tutup .soldout,body.toko-tutup #cartbar{display:none!important}
+</style>
+<script>
+(function(){
+  const info=document.createElement('div'); info.id='tutupInfo';
+  info.textContent='🔒 TOKO SEDANG TUTUP. Menu bisa dilihat, tapi pesanan belum bisa dibuat.';
+  document.querySelector('.marquee').after(info);
+  const status=document.querySelector('.brand-top .dot');
+  const asli=window.applyStore;
+  window.applyStore=v=>{
+    const tutup=!!(v&&v.closed===true);
+    document.body.classList.toggle('toko-tutup',tutup);
+    status.textContent=tutup?'●CLOSED':'●OPEN';
+    if(tutup){ cart.clear(); closeBill(); }
+    asli(v);
+  };
+  document.addEventListener('click',e=>{
+    if(document.body.classList.contains('toko-tutup') && e.target.closest('[data-act="inc"],#btnBill,#btnConfirm,#btnChat')){
+      e.stopPropagation(); e.preventDefault(); toast('Toko sedang tutup');
+    }
+  },true);
+})();
+</script>
+<style>
+#reviews{padding:26px 0 18px;background:radial-gradient(80% 60% at 50% 0%,rgba(227,6,19,.18),transparent 75%);overflow:hidden}
+.rv-head{text-align:center;padding:0 16px 18px}
+.rv-head span{display:inline-block;border:1px solid var(--red-deep);border-radius:999px;padding:5px 12px;font:700 11px var(--font-mono);color:var(--red)}
+.rv-head h2{font:700 34px var(--font-body);color:#ff8a90;margin:10px 0 6px}
+.rv-head p{font-size:13px;color:var(--grey)}
+.rv-line{overflow:hidden;margin-bottom:10px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.rv-track{display:flex;width:max-content;margin:0 auto}
+.rv-track.a{animation:scroll 30s linear infinite}
+.rv-track.b{animation:scroll 36s linear infinite reverse}
+.rv-card{width:200px;margin-right:10px;padding:12px;border-radius:12px;background:linear-gradient(135deg,#4a0b0f,#2a080a);display:flex;flex-direction:column;gap:8px}
+.rv-stars{color:#ffd43b;text-align:right;letter-spacing:2px}
+.rv-card p{font-size:13px;line-height:1.45;flex:1;word-break:break-word}
+.rv-card small{font-size:11.5px;color:var(--grey);line-height:1.6}
+.rv-ask{display:block;margin-top:8px;padding:9px 14px;border:0;border-radius:999px;background:var(--red);color:#fff;font-weight:700;cursor:pointer}
+#rvOverlay{z-index:300}
+#rvStars{display:flex;justify-content:center;gap:6px;margin-bottom:14px}
+#rvStars button{background:none;border:0;font-size:38px;color:#555;cursor:pointer}
+#rvStars button.on{color:#ffd43b}
+</style>
+<div class="overlay" id="rvOverlay">
+  <div class="bill-panel">
+    <div class="bill-head"><div class="bill-head-title">Review Kamu</div><button class="bill-close" id="rvClose" type="button">✕</button></div>
+    <div id="rvStars"><button type="button" data-n="1" aria-label="1 bintang">★</button><button type="button" data-n="2" aria-label="2 bintang">★</button><button type="button" data-n="3" aria-label="3 bintang">★</button><button type="button" data-n="4" aria-label="4 bintang">★</button><button type="button" data-n="5" aria-label="5 bintang">★</button></div>
+    <textarea class="field" id="rvText" rows="3" maxlength="200" placeholder="Ceritain pengalamanmu… (nama panggilan & review ini tampil di web)"></textarea>
+    <div class="bill-actions"><button class="btn btn-red" id="rvSend" type="button">Kirim Review</button></div>
+  </div>
+</div>
 <div id="pembuka" role="button" tabindex="0"><svg viewBox="0 0 120 120" width="130" height="130" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="#0b0704" stroke="#c9973f" stroke-width="3"/><circle cx="60" cy="60" r="48" fill="none" stroke="#c9973f" stroke-width="1"/><path d="M28 34H48L60 70L72 34H92L70 92H50Z" fill="#e30613" stroke="#f6ead2" stroke-width="2" stroke-linejoin="round"/></svg><b>Vince <em>BloxStore</em></b><small>Cepat · Amanah · Ramah</small><span>Ketuk untuk masuk ♪</span></div>
 <script>
 (function(){
