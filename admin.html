@@ -177,6 +177,7 @@ select.field{background:var(--black);appearance:auto}
 .btn.alt:hover{border-color:var(--white);color:var(--white);background:transparent}
 .x-row{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
 .tab{position:relative}
+.tabs .tab{font-size:10.5px;letter-spacing:0}
 .tab-dot{position:absolute;top:9px;margin-left:6px;width:9px;height:9px;border-radius:50%;background:var(--red)}
 .dm{display:flex;flex-direction:column;height:calc(100vh - 64px - 49px);height:calc(100dvh - 64px - 49px)}
 .dm-head{padding:14px 16px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
@@ -262,6 +263,7 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
   <button type="button" class="tab on" data-tab="chat">💬 CHAT</button>
   <button type="button" class="tab" data-tab="shop">🛠 TOKO</button>
   <button type="button" class="tab" data-tab="fruits">🍎 FRUITS</button>
+  <button type="button" class="tab" data-tab="status">📦 STATUS</button>
   <button type="button" class="tab" data-tab="dm">👑 OWNER<span class="tab-dot" id="dmDot" hidden></span></button>
 </nav>
 
@@ -300,16 +302,8 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
         <button type="button" class="btn" id="dSend">Kirim Done</button>
         <button type="button" class="tbtn" id="dBatal">Batal</button>
       </div>
-      <div id="ordForm" hidden style="padding:10px 14px;border-bottom:1px solid var(--line)">
-        <input class="field" id="oTiket" maxlength="8" placeholder="Tiket (VBS-XXXX)" autocapitalize="characters" spellcheck="false">
-        <select class="field" id="oStatus"><option value="belum">⏳ Belum pembayaran</option><option value="dibayar">💳 Sudah dibayar</option><option value="proses">⚔️ Proses</option><option value="istirahat">😴 Worker istirahat</option><option value="selesai">✅ Selesai</option></select>
-        <button type="button" class="btn" id="oSave">Simpan Status</button>
-        <button type="button" class="tbtn" id="oBatal">Tutup</button>
-        <button type="button" class="tbtn" id="oHapus">Hapus tiket</button>
-        <div id="oInfo" style="font:12px var(--font-mono);padding-top:6px"></div>
-      </div>
       <div class="msgs" id="msgs"><div class="msgs-empty">Pilih percakapan di daftar sebelah kiri.</div></div>
-    <div style="padding:8px 14px 0"><button type="button" class="tbtn" id="askReview">⭐ Minta Review</button> <button type="button" class="tbtn" id="btnDone">✅ Done</button> <button type="button" class="tbtn" id="btnPay">💳 Pembayaran</button> <button type="button" class="tbtn" id="btnStatus">📦 Status</button></div>
+    <div style="padding:8px 14px 0"><button type="button" class="tbtn" id="askReview">⭐ Minta Review</button> <button type="button" class="tbtn" id="btnDone">✅ Done</button> <button type="button" class="tbtn" id="btnPay">💳 Pembayaran</button></div>
       <div class="quick" id="quick"></div>
     <form class="reply" id="replyForm" autocomplete="off">
       <button type="button" class="attach" id="replyAttach" aria-label="Kirim foto">📷</button>
@@ -397,6 +391,18 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
 </section>
 
 <!-- FRUITS: stok fruit, terpisah dari menu joki -->
+<section class="shop" id="statusView" hidden>
+  <div class="card">
+    <h3>Status Pesanan</h3>
+    <p class="hint">Isi tiket dari bill pembeli, pilih status, lalu simpan.</p>
+    <input class="field" id="oTiket" maxlength="8" placeholder="Tiket (VBS-XXXX)" autocapitalize="characters" spellcheck="false">
+    <select class="field" id="oStatus"><option value="belum">⏳ Belum pembayaran</option><option value="dibayar">💳 Sudah dibayar</option><option value="proses">⚔️ Proses</option><option value="istirahat">😴 Worker istirahat</option><option value="selesai">✅ Selesai</option></select>
+    <button type="button" class="btn" id="oSave">Simpan Status</button>
+    <div id="oInfo" style="font:12px var(--font-mono);padding-top:8px"></div>
+  </div>
+  <div class="card"><h3>Daftar Pesanan</h3><div id="oList"></div></div>
+</section>
+
 <section class="shop" id="fruitsView" hidden>
   <div class="shop-inner">
     <div class="shopmsg" id="fruitMsg"></div>
@@ -603,6 +609,8 @@ function applyTab(){
   g("inbox").hidden = !(isAdmin && tab === "chat");
   g("shopView").hidden = !(isAdmin && tab === "shop");
   g("fruitsView").hidden = !(isAdmin && tab === "fruits");
+  g("statusView").hidden = !(isAdmin && tab === "status");
+  if (isAdmin && tab === "status") renderOrdAdm();
   g("dmView").hidden = !(isAdmin && tab === "dm");
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
 }
@@ -984,15 +992,31 @@ g("dSend").addEventListener("click", async () => {
   const text = ["╭━━━━━━━━━━━━━━╮", " ✅ JOKI DONE", "╰━━━━━━━━━━━━━━╯", "👤 User : " + v("dUser"), "⚔️ Joki : " + v("dJoki"), "💰 Harga : Rp " + v("dHarga"), "⏱️ Pengerjaan : " + v("dLama"), "✅ STATUS: SELESAI", "🙏 Terima kasih sudah order!"].join("\n");
   if (await sendTemplate(text, "✅ Joki done")) g("doneForm").hidden = true;
 });
-g("btnStatus").addEventListener("click", () => {
-  if (!active) return;
-  const all = msgs.filter(m => m.from === "buyer" && m.text).map(m => m.text).join("\n");
-  const found = all.match(/VBS-[A-HJ-NP-Z2-9]{4}/g);
-  g("oTiket").value = found ? found[found.length - 1] : "";
-  g("oInfo").textContent = "";
-  g("ordForm").hidden = false;
-});
-g("oBatal").addEventListener("click", () => { g("ordForm").hidden = true; });
+async function renderOrdAdm(){
+  const box = g("oList");
+  try {
+    const data = await (await fetch(firebaseConfig.databaseURL + "/orders.json")).json() || {};
+    box.textContent = "";
+    if (data.error){ box.textContent = "Perbarui Rules database."; return; }
+    const rows = Object.entries(data).sort((x, y) => y[1].ts - x[1].ts);
+    if (!rows.length) box.textContent = "Belum ada pesanan.";
+    rows.forEach(([t, o]) => {
+      const row = document.createElement("div"); row.className = "x-row";
+      const txt = document.createElement("div"); txt.className = "x-main";
+      const sel = [...g("oStatus").options].find(x => x.value === o.status);
+      txt.textContent = t + " · " + (sel ? sel.textContent : o.status);
+      const ubah = document.createElement("button"); ubah.type = "button"; ubah.className = "tbtn"; ubah.textContent = "Ubah";
+      ubah.onclick = () => { g("oTiket").value = t; g("oStatus").value = o.status; g("oTiket").scrollIntoView({ block: "center" }); };
+      const del = document.createElement("button"); del.type = "button"; del.className = "tbtn"; del.textContent = "Hapus";
+      del.onclick = async () => {
+        if (!confirm("Hapus " + t + " dari daftar pesanan?")) return;
+        try { await remove(ref(db, "orders/" + t)); logAct("pesanan", "Menghapus " + t); renderOrdAdm(); }
+        catch (err){ console.error(err); g("oInfo").textContent = "Gagal menghapus."; }
+      };
+      row.append(txt, ubah, del); box.appendChild(row);
+    });
+  } catch (err){ console.error(err); box.textContent = "Gagal memuat daftar."; }
+}
 function tiketValid(){
   const t = g("oTiket").value.trim().toUpperCase();
   if (/^VBS-[A-HJ-NP-Z2-9]{4}$/.test(t)) return t;
@@ -1007,13 +1031,8 @@ g("oSave").addEventListener("click", async () => {
     await set(ref(db, "orders/" + t), { status, ts: serverTimestamp() });
     g("oInfo").textContent = "✓ " + t + " disimpan";
     logAct("pesanan", "Status " + t + ": " + status);
+    renderOrdAdm();
   } catch (err){ console.error(err); g("oInfo").textContent = "Gagal menyimpan — perbarui Rules database."; }
-});
-g("oHapus").addEventListener("click", async () => {
-  if (!fbReady || !isAdmin) return;
-  const t = tiketValid(); if (!t || !confirm("Hapus " + t + " dari daftar pesanan?")) return;
-  try { await remove(ref(db, "orders/" + t)); g("oInfo").textContent = "✓ " + t + " dihapus"; logAct("pesanan", "Menghapus " + t); }
-  catch (err){ console.error(err); g("oInfo").textContent = "Gagal menghapus."; }
 });
 g("replyForm").addEventListener("submit", async e => {
   e.preventDefault();
