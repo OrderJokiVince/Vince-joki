@@ -293,6 +293,7 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
     <div class="tools" id="tools"></div>
     <div id="buyerInfo" hidden style="padding:8px 16px;border-bottom:1px solid var(--line);font:12px var(--font-mono);word-break:break-all"></div>
       <div id="doneForm" hidden style="padding:10px 14px;border-bottom:1px solid var(--line)">
+        <input class="field" id="dTiket" maxlength="8" placeholder="Tiket (VBS-XXXX)">
         <input class="field" id="dUser" maxlength="30" placeholder="User">
         <input class="field" id="dJoki" maxlength="160" placeholder="Joki">
         <input class="field" id="dHarga" maxlength="20" placeholder="Harga (angka, mis: 85.000)">
@@ -301,7 +302,7 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
         <button type="button" class="tbtn" id="dBatal">Batal</button>
       </div>
       <div class="msgs" id="msgs"><div class="msgs-empty">Pilih percakapan di daftar sebelah kiri.</div></div>
-    <div style="padding:8px 14px 0"><button type="button" class="tbtn" id="askReview">⭐ Minta Review</button> <button type="button" class="tbtn" id="btnDone">✅ Done</button> <button type="button" class="tbtn" id="btnPay">💳 Pembayaran</button> <button type="button" class="tbtn" id="btnHist">🧾 Bayar selesai → Riwayat</button></div>
+    <div style="padding:8px 14px 0"><button type="button" class="tbtn" id="askReview">⭐ Minta Review</button> <button type="button" class="tbtn" id="btnDone">✅ Done</button> <button type="button" class="tbtn" id="btnPay">💳 Pembayaran</button> <button type="button" class="tbtn" id="btnPrice">💰 Harga</button> <button type="button" class="tbtn" id="btnQueue">⏳ Masuk Antrian</button> <button type="button" class="tbtn" id="btnHist">🧾 Bayar selesai → Riwayat</button></div>
       <div class="quick" id="quick"></div>
     <form class="reply" id="replyForm" autocomplete="off">
       <button type="button" class="attach" id="replyAttach" aria-label="Kirim foto">📷</button>
@@ -982,9 +983,10 @@ g("btnDone").addEventListener("click", () => {
   const all = msgs.filter(m => m.from === "buyer" && m.text).map(m => m.text).join("\n");
   const bill = all.slice(Math.max(0, all.lastIndexOf("Tiket:")));
   g("dUser").value = c.usn || c.name || "";
-  g("dJoki").value = [...bill.matchAll(/│ \d+\. (.+?) \| Rp/g)].map(x => x[1]).join(", ").slice(0, 160);
+  g("dJoki").value = [...bill.matchAll(/│ \d+\. (.+?) \| /g)].map(x => x[1]).join(", ").slice(0, 160);
   g("dHarga").value = (bill.match(/TOTAL: Rp([\d.]+)/) || [])[1] || "";
   g("dLama").value = "";
+  g("dTiket").value = (all.match(/VBS-[A-HJ-NP-Z2-9]{4}/g) || []).pop() || "";
   g("doneForm").hidden = false;
 });
 g("dBatal").addEventListener("click", () => { g("doneForm").hidden = true; });
@@ -992,7 +994,7 @@ g("dSend").addEventListener("click", async () => {
   if (!fbReady || !isAdmin || !active) return;
   if (active.uid !== doneUid){ g("doneForm").hidden = true; return; }
   const v = id => g(id).value.trim() || "-";
-  const text = ["╭━━━━━━━━━━━━━━╮", " ✅ JOKI DONE", "╰━━━━━━━━━━━━━━╯", "👤 User : " + v("dUser"), "⚔️ Joki : " + v("dJoki"), "💰 Harga : Rp " + v("dHarga"), "⏱️ Pengerjaan : " + v("dLama"), "✅ STATUS: SELESAI", "🙏 Terima kasih sudah order!"].join("\n");
+  const text = ["╭━━━━━━━━━━━━━━╮", " ✅ JOKI DONE", "╰━━━━━━━━━━━━━━╯", "🎟️ Tiket : " + v("dTiket").toUpperCase(), "👤 User : " + v("dUser"), "⚔️ Joki : " + v("dJoki"), "💰 Harga : Rp " + v("dHarga"), "⏱️ Pengerjaan : " + v("dLama"), "✅ STATUS: SELESAI", "🙏 Terima kasih sudah order!"].join("\n");
   if (await sendTemplate(text, "✅ Joki done")) g("doneForm").hidden = true;
 });
 async function renderOrdAdm(){
@@ -1016,7 +1018,17 @@ async function renderOrdAdm(){
         try { await remove(ref(db, "orders/" + t)); logAct("pesanan", "Menghapus " + t); renderOrdAdm(); }
         catch (err){ console.error(err); g("oInfo").textContent = "Gagal menghapus."; }
       };
-      row.append(txt, ubah, del); box.appendChild(row);
+      row.append(txt, ubah);
+      if (o.q && o.status !== "selesai"){
+        const kerja = document.createElement("button"); kerja.type = "button"; kerja.className = "tbtn"; kerja.textContent = o.kerja ? "Sedang ⚔️" : "▶ Kerjakan";
+        kerja.onclick = async () => {
+          try { await update(ref(db, "orders/" + t), { kerja: !o.kerja, status: "proses", ts: serverTimestamp() }); renderOrdAdm(); }
+          catch (err){ console.error(err); g("oInfo").textContent = "Gagal menyimpan."; }
+        };
+        if (o.jadwal) txt.textContent += " 📅 " + new Date(o.jadwal).toLocaleString("id-ID", { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+        row.append(kerja);
+      }
+      row.append(del); box.appendChild(row);
     });
   } catch (err){ console.error(err); box.textContent = "Gagal memuat daftar."; }
 }
@@ -1031,7 +1043,7 @@ g("oSave").addEventListener("click", async () => {
   const t = tiketValid(); if (!t) return;
   const status = g("oStatus").value;
   try {
-    await set(ref(db, "orders/" + t), { status, ts: serverTimestamp() });
+    await update(ref(db, "orders/" + t), { status, ts: serverTimestamp() });
     g("oInfo").textContent = "✓ " + t + " disimpan";
     logAct("pesanan", "Status " + t + ": " + status);
     renderOrdAdm();
@@ -1043,12 +1055,15 @@ g("btnHist").addEventListener("click", async () => {
   const found = [...all.matchAll(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/g)].pop();
   if (!found){ setStatus("Belum ada bill di chat ini."); return; }
   const t = found[1], bill = all.slice(found.index);
-  const items = [...bill.matchAll(/│ \d+\. (.+?) \| Rp/g)].map(x => x[1]).join(", ").slice(0, 300);
+  const items = [...bill.matchAll(/│ \d+\. (.+?) \| /g)].map(x => x[1]).join(", ").slice(0, 300);
   const total = Number(((bill.match(/TOTAL: Rp([\d.]+)/) || [])[1] || "0").replace(/\./g, ""));
+  const h = msgs.filter(m => m.harga && m.harga.t === t).pop();
+  const bayar = h ? Number(h.harga.total) : total;
+  if (!bayar){ alert("Tentukan harganya dulu lewat tombol 💰 Harga."); return; }
   if (msgs.some(m => m.riwayat && m.riwayat.t === t)){ alert(t + " sudah ada di riwayat."); return; }
-  if (!confirm("Pembayaran " + t + " (Rp" + total.toLocaleString("id-ID") + ") sudah masuk? Pesanan akan dimasukkan ke riwayat pembeli.")) return;
+  if (!confirm("Pembayaran " + t + " (Rp" + bayar.toLocaleString("id-ID") + ") sudah masuk? Pesanan akan dimasukkan ke riwayat pembeli.")) return;
   let ok = true;
-  try { await sendAdmin({ text: "✅ Pembayaran selesai. Pesanan " + t + " sudah masuk riwayat di Akun kamu.", riwayat: { t, items, total } }, "✅ Pembayaran selesai " + t); }
+  try { await sendAdmin({ text: "✅ Pembayaran selesai. Pesanan " + t + " sudah masuk riwayat di Akun kamu.", riwayat: { t, items, total: bayar } }, "✅ Pembayaran selesai " + t); }
   catch (err){ console.error(err); setStatus("Gagal mengirim pesan."); ok = false; }
   if (!ok) return;
   logAct("pesanan", "Masuk riwayat: " + t);
@@ -1056,6 +1071,37 @@ g("btnHist").addEventListener("click", async () => {
     const lama = await (await fetch(firebaseConfig.databaseURL + "/orders/" + t + ".json")).json();
     if (!lama) await set(ref(db, "orders/" + t), { status: "dibayar", ts: serverTimestamp() });
   } catch (err){ console.error(err); }
+});
+g("btnPrice").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin || !active) return;
+  const all = msgs.filter(m => m.from === "buyer" && m.text).map(m => m.text).join("\n");
+  const found = [...all.matchAll(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/g)].pop();
+  if (!found){ setStatus("Belum ada bill di chat ini."); return; }
+  const t = found[1], prem = /^📅 Proses: DIJADWALKAN/m.test(all.slice(found.index));
+  const isi = prompt("Harga joki untuk " + t + (prem ? " (tanpa biaya jadwal, +2.000 otomatis)" : "") + ":");
+  if (isi === null) return;
+  const angka = Number(isi.replace(/\D/g, ""));
+  if (!angka){ alert("Isi angka harganya."); return; }
+  const total = angka + (prem ? 2000 : 0);
+  try { await sendAdmin({ text: "💰 Harga pesanan " + t + ": Rp" + total.toLocaleString("id-ID") + (prem ? " (sudah termasuk biaya jadwal)" : "") + ". Kalau setuju, silakan bayar ya.", harga: { t, total } }, "💰 Harga " + t); }
+  catch (err){ console.error(err); setStatus("Gagal mengirim harga."); }
+});
+g("btnQueue").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin || !active) return;
+  const all = msgs.filter(m => m.from === "buyer" && m.text).map(m => m.text).join("\n");
+  const found = [...all.matchAll(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/g)].pop();
+  if (!found){ setStatus("Belum ada bill di chat ini."); return; }
+  const t = found[1];
+  const j = all.slice(found.index).match(/^🗓️ Jadwal: .*?(\d\d)\/(\d\d)\/(\d{4}) (\d\d:\d\d)/m);
+  const jadwal = j ? new Date(j[3] + "-" + j[2] + "-" + j[1] + "T" + j[4]).getTime() : 0;
+  if (!confirm("Masukkan " + t + (jadwal ? " (dijadwalkan)" : " (secepatnya)") + " ke antrian?")) return;
+  try {
+    const lama = await (await fetch(firebaseConfig.databaseURL + "/orders/" + t + ".json")).json();
+    if (lama && lama.q && lama.status !== "selesai"){ alert(t + " sudah ada di antrian."); return; }
+    await update(ref(db, "orders/" + t), { status: "proses", jadwal, kerja: false, q: serverTimestamp(), ts: serverTimestamp() });
+    await sendAdmin({ text: "⏳ Pesanan " + t + " sudah masuk antrian" + (jadwal ? " sesuai jadwalmu" : "") + ". Cek posisinya di tombol Cek antrian." }, "⏳ Masuk antrian " + t);
+    logAct("pesanan", "Masuk antrian: " + t);
+  } catch (err){ console.error(err); setStatus("Gagal memasukkan ke antrian — cek Rules database."); }
 });
 g("replyForm").addEventListener("submit", async e => {
   e.preventDefault();
