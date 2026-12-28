@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -302,7 +301,7 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
         <button type="button" class="tbtn" id="dBatal">Batal</button>
       </div>
       <div class="msgs" id="msgs"><div class="msgs-empty">Pilih percakapan di daftar sebelah kiri.</div></div>
-    <div style="padding:8px 14px 0"><button type="button" class="tbtn" id="askReview">⭐ Minta Review</button> <button type="button" class="tbtn" id="btnDone">✅ Done</button> <button type="button" class="tbtn" id="btnPay">💳 Pembayaran</button></div>
+    <div style="padding:8px 14px 0"><button type="button" class="tbtn" id="askReview">⭐ Minta Review</button> <button type="button" class="tbtn" id="btnDone">✅ Done</button> <button type="button" class="tbtn" id="btnPay">💳 Pembayaran</button> <button type="button" class="tbtn" id="btnHist">🧾 Bayar selesai → Riwayat</button></div>
       <div class="quick" id="quick"></div>
     <form class="reply" id="replyForm" autocomplete="off">
       <button type="button" class="attach" id="replyAttach" aria-label="Kirim foto">📷</button>
@@ -352,6 +351,8 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
       <input class="field" id="discPercent" type="number" inputmode="numeric" min="0" max="90" placeholder="mis: 20">
       <label class="lbl" for="discText">Pengumuman (opsional)</label>
       <input class="field" id="discText" type="text" maxlength="120" placeholder="mis: Diskon akhir tahun, sampai 31 Des!">
+      <label class="lbl" for="discEnds">Berakhir pada (kosongkan kalau tanpa batas)</label>
+      <input class="field" id="discEnds" type="datetime-local">
       <div class="preview" id="discPreview"></div>
       <button class="btn" id="discSave" type="button">Simpan Diskon</button>
     </div>
@@ -1036,6 +1037,26 @@ g("oSave").addEventListener("click", async () => {
     renderOrdAdm();
   } catch (err){ console.error(err); g("oInfo").textContent = "Gagal menyimpan — perbarui Rules database."; }
 });
+g("btnHist").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin || !active) return;
+  const all = msgs.filter(m => m.from === "buyer" && m.text).map(m => m.text).join("\n");
+  const found = [...all.matchAll(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/g)].pop();
+  if (!found){ setStatus("Belum ada bill di chat ini."); return; }
+  const t = found[1], bill = all.slice(found.index);
+  const items = [...bill.matchAll(/│ \d+\. (.+?) \| Rp/g)].map(x => x[1]).join(", ").slice(0, 300);
+  const total = Number(((bill.match(/TOTAL: Rp([\d.]+)/) || [])[1] || "0").replace(/\./g, ""));
+  if (msgs.some(m => m.riwayat && m.riwayat.t === t)){ alert(t + " sudah ada di riwayat."); return; }
+  if (!confirm("Pembayaran " + t + " (Rp" + total.toLocaleString("id-ID") + ") sudah masuk? Pesanan akan dimasukkan ke riwayat pembeli.")) return;
+  let ok = true;
+  try { await sendAdmin({ text: "✅ Pembayaran selesai. Pesanan " + t + " sudah masuk riwayat di Akun kamu.", riwayat: { t, items, total } }, "✅ Pembayaran selesai " + t); }
+  catch (err){ console.error(err); setStatus("Gagal mengirim pesan."); ok = false; }
+  if (!ok) return;
+  logAct("pesanan", "Masuk riwayat: " + t);
+  try {
+    const lama = await (await fetch(firebaseConfig.databaseURL + "/orders/" + t + ".json")).json();
+    if (!lama) await set(ref(db, "orders/" + t), { status: "dibayar", ts: serverTimestamp() });
+  } catch (err){ console.error(err); }
+});
 g("replyForm").addEventListener("submit", async e => {
   e.preventDefault();
   if (!fbReady || !isAdmin || !active) return;
@@ -1197,6 +1218,7 @@ function renderShop(){
     g("discActive").checked = d.active === true;
     g("discPercent").value = d.percent != null ? d.percent : "";
     g("discText").value = d.text || "";
+    g("discEnds").value = d.ends ? new Date(d.ends - new Date(d.ends).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
   }
   updateDiscPreview();
 
@@ -1254,7 +1276,9 @@ g("discSave").addEventListener("click", async () => {
   if (!(percent >= 0 && percent <= 90)){ shopMsg("Diskon harus antara 0 dan 90%."); return; }
   if (active && percent < 1){ shopMsg("Isi persen diskon dulu (1–90)."); return; }
   try {
-    await set(ref(db, "store/discount"), { active, percent, text: g("discText").value.trim().slice(0, 120) });
+    const ends = g("discEnds").value ? new Date(g("discEnds").value).getTime() : 0;
+    if (active && ends && ends <= Date.now()){ shopMsg("Waktu berakhir sudah lewat, pilih yang lain."); return; }
+    await set(ref(db, "store/discount"), { active, percent, text: g("discText").value.trim().slice(0, 120), ...(ends ? { ends } : {}) });
     discDirty = false;
     logAct("diskon", active ? "Mengaktifkan diskon " + percent + "%" : "Mematikan diskon");
     shopMsg(active ? "✓ Diskon " + percent + "% aktif — langsung tampil di toko" : "✓ Diskon dimatikan");
