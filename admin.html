@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -177,7 +178,6 @@ select.field{background:var(--black);appearance:auto}
 .btn.alt:hover{border-color:var(--white);color:var(--white);background:transparent}
 .x-row{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
 .tab{position:relative}
-.tabs .tab{font-size:10.5px;letter-spacing:0}
 .tab-dot{position:absolute;top:9px;margin-left:6px;width:9px;height:9px;border-radius:50%;background:var(--red)}
 .dm{display:flex;flex-direction:column;height:calc(100vh - 64px - 49px);height:calc(100dvh - 64px - 49px)}
 .dm-head{padding:14px 16px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
@@ -263,7 +263,6 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
   <button type="button" class="tab on" data-tab="chat">💬 CHAT</button>
   <button type="button" class="tab" data-tab="shop">🛠 TOKO</button>
   <button type="button" class="tab" data-tab="fruits">🍎 FRUITS</button>
-  <button type="button" class="tab" data-tab="status">📦 STATUS</button>
   <button type="button" class="tab" data-tab="dm">👑 OWNER<span class="tab-dot" id="dmDot" hidden></span></button>
 </nav>
 
@@ -322,7 +321,13 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
     <div class="card">
       <h3>Status Toko</h3>
       <p class="hint" id="closeInfo"></p>
-      <button class="btn" id="closeBtn" type="button">Tutup Toko</button>
+      <select class="field" id="tokoStatus">
+        <option value="buka">🟢 Buka</option>
+        <option value="istirahat">😴 Admin istirahat (chat bisa, dibalas nanti)</option>
+        <option value="sementara">⏸️ Tutup sementara (chat mati)</option>
+        <option value="tutup">🔒 Tutup</option>
+      </select>
+      <button class="btn" id="closeBtn" type="button">Simpan Status Toko</button>
     </div>
 
     <div class="card">
@@ -388,10 +393,7 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
       <div id="extraList"></div>
     </div>
   </div>
-</section>
 
-<!-- FRUITS: stok fruit, terpisah dari menu joki -->
-<section class="shop" id="statusView" hidden>
   <div class="card">
     <h3>Status Pesanan</h3>
     <p class="hint">Isi tiket dari bill pembeli, pilih status, lalu simpan.</p>
@@ -403,6 +405,7 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
   <div class="card"><h3>Daftar Pesanan</h3><div id="oList"></div></div>
 </section>
 
+<!-- FRUITS: stok fruit, terpisah dari menu joki -->
 <section class="shop" id="fruitsView" hidden>
   <div class="shop-inner">
     <div class="shopmsg" id="fruitMsg"></div>
@@ -609,8 +612,7 @@ function applyTab(){
   g("inbox").hidden = !(isAdmin && tab === "chat");
   g("shopView").hidden = !(isAdmin && tab === "shop");
   g("fruitsView").hidden = !(isAdmin && tab === "fruits");
-  g("statusView").hidden = !(isAdmin && tab === "status");
-  if (isAdmin && tab === "status") renderOrdAdm();
+  if (isAdmin && tab === "shop") renderOrdAdm();
   g("dmView").hidden = !(isAdmin && tab === "dm");
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
 }
@@ -1174,21 +1176,20 @@ g("annSend").addEventListener("click", async () => {
 });
 g("closeBtn").addEventListener("click", async () => {
   if (!fbReady || !isAdmin) return;
-  const tutup = storeData.closed !== true;
-  if (!confirm(tutup ? "Tutup toko? Pembeli tidak bisa membuat pesanan." : "Buka toko lagi?")) return;
+  const st = g("tokoStatus").value;
   try {
-    await set(ref(db, "store/closed"), tutup);
-    logAct("toko", tutup ? "Menutup toko" : "Membuka toko");
-    shopMsg(tutup ? "✓ Toko ditutup" : "✓ Toko dibuka");
+    await set(ref(db, "store/status"), st);
+    logAct("toko", "Status toko: " + st);
+    shopMsg("✓ Status toko disimpan");
   } catch (err){
     console.error(err);
     shopMsg("Gagal mengubah status toko — perbarui Rules database.");
   }
 });
 function renderShop(){
-  const tutup = storeData.closed === true;
-  g("closeInfo").textContent = tutup ? "Sekarang: TUTUP. Pembeli hanya bisa melihat menu." : "Sekarang: BUKA.";
-  g("closeBtn").textContent = tutup ? "Buka Toko" : "Tutup Toko";
+  const st = storeData.status || (storeData.closed === true ? "tutup" : "buka");
+  g("tokoStatus").value = st;
+  g("closeInfo").textContent = "Sekarang: " + g("tokoStatus").selectedOptions[0].textContent;
   renderAnn();
   renderAdmReviews();
   const d = storeData.discount || {};
