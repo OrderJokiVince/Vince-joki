@@ -187,6 +187,7 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
     <button type="button" class="tab on" data-tab="team">👥 TIM<span class="tab-dot" id="teamDot" hidden></span></button>
     <button type="button" class="tab" data-tab="act">📋 AKTIVITAS</button>
     <button type="button" class="tab" data-tab="acct">⚙ AKUN</button>
+    <button type="button" class="tab" data-tab="omzet">💰 OMZET</button>
   </nav>
 
   <!-- TIM: status online + chat dengan admin -->
@@ -215,6 +216,14 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
   </section>
 
   <!-- AKUN ADMIN -->
+  <section class="main" id="omzetView" hidden>
+    <div class="card"><h3>Hari Ini</h3><div id="omHari"></div></div>
+    <div class="card"><h3>Bulan Ini</h3><div id="omBulan"></div></div>
+    <div class="card"><h3>Semua</h3><div id="omSemua"></div></div>
+    <div class="card"><h3>Per Tanggal</h3><div id="omList"></div>
+      <p class="hint" style="margin-top:12px">Dihitung dari pesanan yang dikonfirmasi lewat <b>Bayar selesai → Riwayat</b> mulai fitur ini dipasang.</p></div>
+  </section>
+
   <section class="main" id="acctView" hidden>
     <div class="note" id="note"></div>
 
@@ -303,6 +312,7 @@ function setTab(t){
   g("teamView").hidden = t !== "team";
   g("actView").hidden  = t !== "act";
   g("acctView").hidden = t !== "acct";
+  g("omzetView").hidden = t !== "omzet";
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   if (t === "act") renderAct();
 }
@@ -576,6 +586,22 @@ function listen(path, cb, q){
     note("Data '" + path + "' gagal dimuat — perbarui Rules database.");
   }));
 }
+function renderOmzet(data){
+  const rows = Object.values(data).filter(v => v && v.ts);
+  const rp = n => "Rp" + n.toLocaleString("id-ID");
+  const ringkas = list => rp(list.reduce((s, v) => s + (Number(v.total) || 0), 0)) + " · " + list.length + " pesanan";
+  const now = new Date();
+  g("omHari").textContent = ringkas(rows.filter(v => new Date(v.ts).toDateString() === now.toDateString()));
+  g("omBulan").textContent = ringkas(rows.filter(v => { const d = new Date(v.ts); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); }));
+  g("omSemua").textContent = ringkas(rows);
+  const per = new Map();
+  rows.sort((a, b) => b.ts - a.ts).forEach(v => {
+    const k = new Date(v.ts).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+    if (!per.has(k)) per.set(k, []);
+    per.get(k).push(v);
+  });
+  g("omList").innerHTML = [...per].slice(0, 60).map(([k, list]) => `<div class="x-row"><div class="x-main"><div class="x-name">${k}</div><div class="x-sub">${ringkas(list)}</div></div></div>`).join("") || `<div class="list-empty">Belum ada pemasukan tercatat.</div>`;
+}
 function startAuthWatch(){
   onAuthStateChanged(auth, u => {
     isOwner = !!u && !u.isAnonymous && u.email === OWNER_EMAIL;
@@ -593,6 +619,7 @@ function startAuthWatch(){
       listen("admins",   v => { adminsData = v;   renderAdmins(); renderTeam(); });
       listen("presence", v => { presenceData = v; renderTeam(); });
       listen("staffMeta",v => { metaData = v;     renderTeam(); markDmRead(); });
+      listen("sales", renderOmzet);
       listen("activity", v => { activityData = v; if (tab === "act") renderAct(); }, query(ref(db, "activity"), limitToLast(150)));
     } else {
       document.title = "Owner — Vince BloxStore";
