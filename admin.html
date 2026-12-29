@@ -569,7 +569,7 @@ function bubbleHTML(m){
   const isImg = typeof m.img === "string" && m.img.startsWith("data:image/");
   const inner = (isImg ? `<img class="pic" src="${esc(m.img)}" alt="foto">` : "")
               + (m.text ? `<div class="${isImg ? "cap" : ""}">${esc(m.text)}</div>` : "");
-  return `<div class="bubble ${isImg ? "has-img" : ""}">${inner}</div>`;
+  return `<div class="bubble ${isImg ? "has-img" : ""}">${m.replyTo ? `<div class="kutip">${esc(String(m.replyTo))}</div>` : ""}${inner}</div>`;
 }
 function tickHTML(m, otherReadAt, pending, word){
   if (pending.has(m.key)) return `<span class="tick wait">🕓${word ? " Mengirim…" : ""}</span>`;
@@ -1145,8 +1145,7 @@ document.addEventListener("click", async e => {
     catch (err){ b.textContent = "Gagal salin"; }
   } else if (b.dataset.aksi === "balas"){
     const q = m.img ? "📷 Foto" : rahasia && !m.format ? "data login" : String(m.text || "").replace(/\s+/g, " ");
-    inp.value = '↪ "' + (q.length > 50 ? q.slice(0, 50) + "…" : q) + '" : ';
-    inp.focus();
+    window.pasangBalas(q.length > 80 ? q.slice(0, 80) + "…" : q, inp, active.uid);
   } else if (b.dataset.aksi === "hapus"){
     if (!fbReady || !isAdmin || !active) return;
     if (!confirm("Hapus pesan ini?")) return;
@@ -1164,7 +1163,9 @@ g("replyForm").addEventListener("submit", async e => {
   btn.disabled = true;
   inp.value = "";
   try {
-    await sendAdmin({ text }, text);
+    const k = window.balasan && window.balasan.ruang === active.uid ? window.balasan.text : "";
+    await sendAdmin(k ? { text, replyTo: k } : { text }, text);
+    window.batalBalas();
   } catch (err){
     console.error(err);
     inp.value = text;
@@ -1831,6 +1832,41 @@ try {
     ? "⚠ Buka lewat alamat https:// (GitHub Pages), bukan file lokal."
     : "⚠ Belum tersambung ke server: " + String(err.code || err.message || err).slice(0, 90));
 }
+</script>
+<style>
+.aksi{display:none}
+.kutip{border-left:4px solid var(--red);background:#ffe3e3;color:#111!important;padding:5px 9px;margin-bottom:6px;font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.msg .bubble .kutip,.msg .bubble .kutip *{color:#111!important}
+#balasBar{display:none;align-items:center;gap:8px;padding:8px 12px;border-top:2px solid var(--red);background:#ffe3e3;color:#111}
+#balasBar.ada{display:flex}
+#balasBar div{flex:1;min-width:0;border-left:4px solid var(--red);padding-left:8px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#balasBar button{background:none;border:0;font-size:18px;color:var(--red);cursor:pointer}
+.msg .bubble{cursor:pointer}
+</style>
+<style id="aksiBuka"></style>
+<script>
+/* ketuk pesan untuk memunculkan tombol; bar kutipan balasan */
+let pesanBuka='';
+window.batalBalas=()=>{ window.balasan=null; const b=document.getElementById('balasBar'); if(b) b.classList.remove('ada'); };
+window.pasangBalas=(text,input,ruang)=>{
+  let bar=document.getElementById('balasBar');
+  if(!bar){
+    bar=document.createElement('div'); bar.id='balasBar';
+    bar.innerHTML='<div></div><button type="button" aria-label="Batal">✕</button>';
+    bar.lastChild.onclick=window.batalBalas;
+  }
+  input.form.before(bar);
+  bar.firstChild.textContent=text; bar.classList.add('ada');
+  window.balasan={text,ruang};
+  input.focus();
+};
+document.addEventListener('click',e=>{
+  const bubble=e.target.closest('.msg .bubble');
+  if(!bubble || e.target.closest('button,a,img')) return;
+  const b=bubble.closest('.msg').querySelector('[data-k]'); if(!b) return;
+  pesanBuka=pesanBuka===b.dataset.k?'':b.dataset.k;
+  document.getElementById('aksiBuka').textContent=pesanBuka?'.msg:has([data-k="'+CSS.escape(pesanBuka)+'"]) .aksi{display:flex}':'';
+});
 </script>
 </body>
 </html>
