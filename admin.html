@@ -887,11 +887,20 @@ function renderBills(){
 }
 g("billCari").addEventListener("input", renderBills);
 function pilihBill(){
-  const rows = Object.entries(billData).filter(([t, b]) => b.uid === active.uid).sort((a, b) => b[1].ts - a[1].ts);
-  if (!rows.length){ setStatus("Belum ada bill tersimpan untuk chat ini."); return ""; }
-  if (rows.length === 1) return rows[0][1].text;
-  const n = prompt("Pilih bill (ketik nomornya):\n" + rows.map(([t, b], i) => (i + 1) + ". " + t + " · " + fmtTime(b.ts)).join("\n"), "1");
-  return n === null || !rows[Number(n) - 1] ? "" : rows[Number(n) - 1][1].text;
+  const semua = { ...billData };
+  msgs.forEach(m => {   // bill di chat ini yang belum sempat tersimpan
+    const x = m.from === "buyer" && String(m.text || "").match(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/);
+    if (x && !semua[x[1]]) semua[x[1]] = { uid: active.uid, nama: nameOf(active.uid, active.name), text: m.text, ts: m.ts };
+  });
+  const rows = Object.entries(semua).sort((a, b) => b[1].ts - a[1].ts);
+  if (!rows.length){ alert("Riwayat bill masih kosong. Cek tab BILL dan pastikan rules baru sudah di-Publish."); return ""; }
+  const n = prompt("Ketik NOMOR atau TIKET bill:\n" + rows.slice(0, 15).map(([t, b], i) => (i + 1) + ". " + t + " · " + (b.nama || "Pembeli") + " · " + fmtTime(b.ts)).join("\n"));
+  if (n === null) return "";
+  const k = n.trim().toUpperCase();
+  const r = rows.find(([t]) => t === k || "VBS-" + k === t) || rows[Number(k) - 1];
+  if (!r){ alert("Bill tidak ditemukan."); return ""; }
+  if (r[1].uid !== active.uid && !confirm("Bill " + r[0] + " milik " + (r[1].nama || "pembeli") + ", bukan dari chat ini. Pesan akan terkirim ke chat yang sedang dibuka. Lanjut?")) return "";
+  return r[1].text;
 }
 
 
