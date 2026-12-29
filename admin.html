@@ -345,6 +345,18 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
     </div>
 
     <div class="card">
+      <h3>Kode Promo</h3>
+      <p class="hint">Huruf dan angka, 3–16 karakter. Potongan 1–50% dari harga joki.</p>
+      <input class="field" id="pKode" maxlength="16" placeholder="Kode (mis: VINCE10)" autocapitalize="characters" spellcheck="false">
+      <input class="field" id="pPersen" type="number" min="1" max="50" placeholder="Potongan (%)">
+      <input class="field" id="pMin" type="number" min="0" step="1000" placeholder="Minimal belanja Rp (boleh kosong)">
+      <label class="lbl" for="pEnds">Berakhir pada (boleh kosong)</label>
+      <input class="field" id="pEnds" type="datetime-local">
+      <button class="btn" id="pSave" type="button">Simpan Kode</button>
+      <div id="pList"></div>
+    </div>
+
+    <div class="card">
       <h3>Diskon</h3>
       <p class="hint">Diskon berlaku untuk <b>semua menu</b>. Harga di toko otomatis terpotong, ada banner pengumuman di halaman utama, dan bill pembeli ikut memakai harga diskon.</p>
       <label class="switch"><input type="checkbox" id="discActive"><span>Diskon aktif</span></label>
@@ -1067,6 +1079,7 @@ g("btnHist").addEventListener("click", async () => {
   catch (err){ console.error(err); setStatus("Gagal mengirim pesan."); ok = false; }
   if (!ok) return;
   logAct("pesanan", "Masuk riwayat: " + t);
+  set(ref(db, "sales/" + t), { total: bayar, ts: serverTimestamp() }).catch(err => { console.error(err); setStatus("Omzet gagal dicatat — perbarui Rules database."); });
   try {
     const lama = await (await fetch(firebaseConfig.databaseURL + "/orders/" + t + ".json")).json();
     if (!lama) await set(ref(db, "orders/" + t), { status: "dibayar", ts: serverTimestamp() });
@@ -1253,7 +1266,41 @@ g("closeBtn").addEventListener("click", async () => {
     shopMsg("Gagal mengubah status toko — perbarui Rules database.");
   }
 });
+let promoWatch = false;
+function renderPromoAdm(data){
+  const box = g("pList"); box.textContent = "";
+  Object.entries(data).forEach(([code, v]) => {
+    const row = document.createElement("div"); row.className = "x-row";
+    const txt = document.createElement("div"); txt.className = "x-main";
+    txt.textContent = code + " · " + v.percent + "%" + (v.min ? " · min Rp" + v.min.toLocaleString("id-ID") : "") + (v.ends ? (v.ends <= Date.now() ? " · berakhir" : " · s/d " + new Date(v.ends).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })) : "");
+    const del = document.createElement("button"); del.type = "button"; del.className = "tbtn"; del.textContent = "Hapus";
+    del.onclick = async () => {
+      if (!confirm("Hapus kode " + code + "?")) return;
+      try { await remove(ref(db, "promo/" + code)); logAct("promo", "Menghapus kode " + code); }
+      catch (err){ console.error(err); shopMsg("Gagal menghapus kode."); }
+    };
+    row.append(txt, del); box.appendChild(row);
+  });
+}
+g("pSave").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin) return;
+  const code = g("pKode").value.trim().toUpperCase(), percent = Math.round(Number(g("pPersen").value));
+  const ends = g("pEnds").value ? new Date(g("pEnds").value).getTime() : 0;
+  const min = Math.max(0, Math.round(Number(g("pMin").value) || 0));
+  if (!/^[A-Z0-9]{3,16}$/.test(code)){ shopMsg("Kode hanya huruf dan angka, 3–16 karakter."); return; }
+  if (!(percent >= 1 && percent <= 50)){ shopMsg("Potongan harus 1–50%."); return; }
+  try {
+    await set(ref(db, "promo/" + code), { percent, ...(min ? { min } : {}), ...(ends ? { ends } : {}) });
+    g("pKode").value = g("pPersen").value = g("pMin").value = g("pEnds").value = "";
+    logAct("promo", "Menyimpan kode " + code + " " + percent + "%");
+    shopMsg("✓ Kode " + code + " disimpan");
+  } catch (err){ console.error(err); shopMsg("Gagal menyimpan kode — perbarui Rules database."); }
+});
 function renderShop(){
+  if (!promoWatch && fbReady && isAdmin){
+    promoWatch = true;
+    onValue(ref(db, "promo"), snap => renderPromoAdm(snap.val() || {}), err => { console.error(err); promoWatch = false; });
+  }
   const st = storeData.status || (storeData.closed === true ? "tutup" : "buka");
   g("tokoStatus").value = st;
   g("closeInfo").textContent = "Sekarang: " + g("tokoStatus").selectedOptions[0].textContent;
