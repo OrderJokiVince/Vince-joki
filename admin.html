@@ -263,6 +263,7 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
   <button type="button" class="tab on" data-tab="chat">💬 CHAT</button>
   <button type="button" class="tab" data-tab="shop">🛠 TOKO</button>
   <button type="button" class="tab" data-tab="fruits">🍎 FRUITS</button>
+  <button type="button" class="tab" data-tab="bill">🧾 BILL</button>
   <button type="button" class="tab" data-tab="dm">👑 OWNER<span class="tab-dot" id="dmDot" hidden></span></button>
 </nav>
 
@@ -451,6 +452,13 @@ body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed
   </div>
 </section>
 
+<section class="shop" id="billView" hidden>
+  <div class="shop-inner">
+    <input class="field" id="billCari" placeholder="Cari tiket, nama, atau joki">
+    <div id="billList"></div>
+  </div>
+</section>
+
 <!-- CHAT DENGAN OWNER -->
 <section class="dm" id="dmView" hidden>
   <div class="dm-head">Chat dengan Owner<small>Hanya kamu dan owner yang melihat percakapan ini.</small></div>
@@ -532,6 +540,7 @@ function stopMsgs(){
 }
 function stopAll(){
   stopMsgs();
+  if (unsubBills){ unsubBills(); unsubBills = null; }
   if (unsubList){ unsubList(); unsubList = null; }
   if (unsubLabels){ unsubLabels(); unsubLabels = null; }
   if (unsubStore){ unsubStore(); unsubStore = null; }
@@ -629,6 +638,7 @@ function applyTab(){
   g("fruitsView").hidden = !(isAdmin && tab === "fruits");
   if (isAdmin && tab === "shop") renderOrdAdm();
   g("dmView").hidden = !(isAdmin && tab === "dm");
+  g("billView").hidden = !(isAdmin && tab === "bill");
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
 }
 g("tabs").addEventListener("click", e => {
@@ -733,7 +743,7 @@ function renderConv(){
         <div class="msg ${m.from === "admin" ? "me" : "them"}">
           ${bubbleHTML(m)}
           <div class="mt">${fmtTime(m.ts)}${m.from === "admin" ? tickHTML(m, buyerReadAt, pending, i === lastOwn) : ""}</div>
-          <div class="aksi"><button type="button" data-aksi="salin" data-k="${m.key}">Salin</button><button type="button" data-aksi="balas" data-k="${m.key}">Balas</button><button type="button" data-aksi="hapus" data-k="${m.key}">Hapus</button></div>
+          <div class="aksi"><button type="button" data-aksi="salin" data-k="${esc(m.key)}">Salin</button><button type="button" data-aksi="balas" data-k="${esc(m.key)}">Balas</button><button type="button" data-aksi="hapus" data-k="${esc(m.key)}">Hapus</button></div>
         </div>`).join("")
     : `<div class="msgs-empty">Belum ada pesan.</div>`;
   if (stick || !box.dataset.init){ box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
@@ -843,8 +853,43 @@ function checkNewChats(arr){
   notifReady = true;
 }
 
+let billData = {}, billSeen = {}, unsubBills = null;
+async function simpanBill(c){
+  if ((billSeen[c.uid] || 0) >= (c.ts || 0)) return;
+  billSeen[c.uid] = c.ts || 0;
+  try {
+    const snap = await get(query(ref(db, "messages/" + c.uid), limitToLast(30)));
+    const bills = []; let cur = null;
+    snap.forEach(x => {
+      const m = x.val(), teks = m.from === "buyer" ? m.text || "" : "";
+      const t = teks.match(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/);
+      if (t){ cur = { t: t[1], text: teks, ts: m.ts }; bills.push(cur); }
+      else if (cur && /│|TOTAL/.test(teks)) cur.text += "\n" + teks;
+      else cur = null;
+    });
+    for (const b of bills){
+      const r = ref(db, "bills/" + b.t);
+      if (!(await get(r)).exists())
+        await set(r, { uid: c.uid, nama: custName(c).slice(0, 20), text: b.text.slice(0, 2000), ts: b.ts });
+    }
+  } catch (err){ billSeen[c.uid] = 0; console.error(err); }
+}
+function renderBills(){
+  const cari = g("billCari").value.trim().toLowerCase();
+  const rows = Object.entries(billData)
+    .filter(([t, b]) => (t + " " + b.nama + " " + b.text).toLowerCase().includes(cari))
+    .sort((a, b) => b[1].ts - a[1].ts);
+  g("billList").innerHTML = rows.map(([t, b]) => `
+    <details class="card">
+      <summary>${esc(t)} · ${esc(b.nama || "Pembeli")} · ${fmtTime(b.ts)}</summary>
+      <pre style="white-space:pre-wrap;margin-top:10px">${esc(b.text)}</pre>
+    </details>`).join("") || `<div class="list-empty">Belum ada bill.</div>`;
+}
+g("billCari").addEventListener("input", renderBills);
+
 function startList(){
   stopAll();
+  unsubBills = onValue(ref(db, "bills"), s => { billData = s.val() || {}; renderBills(); }, err => { console.error(err); setStatus("Riwayat bill gagal dimuat — perbarui Rules database."); });
   unsubList = onValue(ref(db, "chatMeta"), snap => {
     const arr = [];
     snap.forEach(c => { arr.push({ uid: c.key, ...c.val() }); });
@@ -854,6 +899,7 @@ function startList(){
     renderList();
     setStatus(labelErr);
     checkNewChats(arr);
+    arr.forEach(simpanBill);
   }, err => {
     console.error(err);
     setStatus("Inbox gagal dimuat — cek Rules di Realtime Database.");
@@ -1071,10 +1117,10 @@ g("btnHist").addEventListener("click", async () => {
   const t = found[1], bill = all.slice(found.index);
   const items = [...bill.matchAll(/│ \d+\. (.+?) \| /g)].map(x => x[1]).join(", ").slice(0, 300);
   const total = Number(((bill.match(/TOTAL: Rp([\d.]+)/) || [])[1] || "0").replace(/\./g, ""));
-  const h = msgs.filter(m => m.harga && m.harga.t === t).pop();
+  const h = msgs.filter(m => m.from === "admin" && m.harga && m.harga.t === t).pop();
   const bayar = h ? Number(h.harga.total) : total;
   if (!bayar){ alert("Tentukan harganya dulu lewat tombol 💰 Harga."); return; }
-  if (msgs.some(m => m.riwayat && m.riwayat.t === t)){ alert(t + " sudah ada di riwayat."); return; }
+  if (msgs.some(m => m.from === "admin" && m.riwayat && m.riwayat.t === t)){ alert(t + " sudah ada di riwayat."); return; }
   if (!confirm("Pembayaran " + t + " (Rp" + bayar.toLocaleString("id-ID") + ") sudah masuk? Pesanan akan dimasukkan ke riwayat pembeli.")) return;
   let ok = true;
   try { await sendAdmin({ text: "✅ Pembayaran selesai. Pesanan " + t + " sudah masuk riwayat di Akun kamu.", riwayat: { t, items, total: bayar } }, "✅ Pembayaran selesai " + t); }
