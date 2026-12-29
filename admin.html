@@ -886,6 +886,14 @@ function renderBills(){
     </details>`).join("") || `<div class="list-empty">Belum ada bill.</div>`;
 }
 g("billCari").addEventListener("input", renderBills);
+function pilihBill(){
+  const rows = Object.entries(billData).filter(([t, b]) => b.uid === active.uid).sort((a, b) => b[1].ts - a[1].ts);
+  if (!rows.length){ setStatus("Belum ada bill tersimpan untuk chat ini."); return ""; }
+  if (rows.length === 1) return rows[0][1].text;
+  const n = prompt("Pilih bill (ketik nomornya):\n" + rows.map(([t, b], i) => (i + 1) + ". " + t + " · " + fmtTime(b.ts)).join("\n"), "1");
+  return n === null || !rows[Number(n) - 1] ? "" : rows[Number(n) - 1][1].text;
+}
+
 
 function startList(){
   stopAll();
@@ -1040,7 +1048,8 @@ g("btnDone").addEventListener("click", () => {
   if (!active) return;
   doneUid = active.uid;
   const c = chats.find(x => x.uid === active.uid) || {};
-  const all = msgs.filter(m => m.from === "buyer" && m.text).map(m => m.text).join("\n");
+  const all = pilihBill();
+  if (!all) return;
   const bill = all.slice(Math.max(0, all.lastIndexOf("Tiket:")));
   g("dUser").value = c.usn || c.name || "";
   g("dJoki").value = [...bill.matchAll(/│ \d+\. (.+?) \| /g)].map(x => x[1]).join(", ").slice(0, 160);
@@ -1111,7 +1120,8 @@ g("oSave").addEventListener("click", async () => {
 });
 g("btnHist").addEventListener("click", async () => {
   if (!fbReady || !isAdmin || !active) return;
-  const all = msgs.filter(m => m.from === "buyer" && m.text).map(m => m.text).join("\n");
+  const all = pilihBill();
+  if (!all) return;
   const found = [...all.matchAll(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/g)].pop();
   if (!found){ setStatus("Belum ada bill di chat ini."); return; }
   const t = found[1], bill = all.slice(found.index);
@@ -1135,7 +1145,8 @@ g("btnHist").addEventListener("click", async () => {
 });
 g("btnPrice").addEventListener("click", async () => {
   if (!fbReady || !isAdmin || !active) return;
-  const all = msgs.filter(m => m.from === "buyer" && m.text).map(m => m.text).join("\n");
+  const all = pilihBill();
+  if (!all) return;
   const found = [...all.matchAll(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/g)].pop();
   if (!found){ setStatus("Belum ada bill di chat ini."); return; }
   const t = found[1], prem = /^📅 Proses: DIJADWALKAN/m.test(all.slice(found.index));
@@ -1149,7 +1160,8 @@ g("btnPrice").addEventListener("click", async () => {
 });
 g("btnQueue").addEventListener("click", async () => {
   if (!fbReady || !isAdmin || !active) return;
-  const all = msgs.filter(m => m.from === "buyer" && m.text).map(m => m.text).join("\n");
+  const all = pilihBill();
+  if (!all) return;
   const found = [...all.matchAll(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/g)].pop();
   if (!found){ setStatus("Belum ada bill di chat ini."); return; }
   const t = found[1];
