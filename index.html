@@ -1797,10 +1797,17 @@ async function jalankan(fn){
   if (sibuk || needFb()) return;
   sibuk = true; pesanD("Memproses…");
   try { await fn(); }
-  catch (e){ console.error(e); pesanD(SALAH[e.code] || "Gagal, coba lagi."); }
+  catch (e){ console.error(e); pesanD(SALAH[e.code] || "Gagal (" + (e.code || e.message) + ")"); }
   finally { sibuk = false; tampilAkun(); }
 }
 const TOKO = location.href.split(/[?#]/)[0];
+async function kirimLink(u){
+  try { await sendEmailVerification(u, { url: TOKO }); }
+  catch (e){
+    if (!/continue-uri/.test(e.code || "")) throw e;
+    await sendEmailVerification(u);   // kirim tanpa tombol balik ke toko
+  }
+}
 auth_ui();
 function auth_ui(){
   g("daftarBtn").addEventListener("click", bukaDaftar);
@@ -1814,7 +1821,7 @@ function auth_ui(){
         if (pass !== g("dUlang").value) return pesanD("Password ulang tidak sama.");
         const { user: u } = await createUserWithEmailAndPassword(auth, email, pass);
         modeDaftar = false;
-        await sendEmailVerification(u, { url: TOKO });
+        await kirimLink(u);
         tungguVerifikasi();
         pesanD("Link verifikasi terkirim. Cek email (dan folder Spam), lalu klik linknya.");
       } else {
@@ -1834,7 +1841,7 @@ function auth_ui(){
     pesanD("Kalau email terdaftar, link ganti password sudah dikirim.");
   }));
   g("dLink").addEventListener("click", () => jalankan(async () => {
-    await sendEmailVerification(auth.currentUser, { url: TOKO });
+    await kirimLink(auth.currentUser);
     tungguVerifikasi(); pesanD("Link verifikasi dikirim ulang.");
   }));
   g("dKeluar").addEventListener("click", () => jalankan(async () => {
