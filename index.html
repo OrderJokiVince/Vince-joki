@@ -422,7 +422,7 @@ body.has-fruits .cat-title{top:152px}
       <span class="badge">Bisa Parsial</span>
       <span class="badge">Harga Jelas</span>
     </div>
-    <p class="note-nego">Pilih menu di bawah, total dihitung otomatis. Mau tanya-tanya dulu? Pakai tombol <b>CHAT</b> (tanpa daftar).</p>
+    <p class="note-nego">Pilih menu di bawah, total dihitung otomatis. Mau tanya-tanya dulu? Pakai tombol <b>CHAT</b> (daftar dulu ya).</p>
   </header>
 
   <!-- ================= PENGUMUMAN DISKON (diatur dari admin) ================= -->
@@ -554,7 +554,7 @@ body.has-fruits .cat-title{top:152px}
   <div class="chat-head">
     <div>
       <div class="chat-title" id="chatTitle">Chat Vince</div>
-      <div class="chat-sub" id="chatSub">Tanpa daftar · balasan menyusul</div>
+      <div class="chat-sub" id="chatSub">Balasan menyusul</div>
     </div>
     <div class="chat-head-btns">
       <button class="chat-hbtn" id="chatClose" aria-label="Tutup">✕</button>
@@ -564,7 +564,7 @@ body.has-fruits .cat-title{top:152px}
   <!-- Pembeli: isi nama panggilan -->
   <div class="chat-view" id="vName">
     <form class="name-box" id="nameForm">
-      <p>Halo! Chat langsung ke <b>Vince</b> — <b>tanpa daftar, tanpa password</b>. Isi nama, username Roblox, dan nomor WA. Nomor WA hanya dipakai untuk urusan pesananmu.</p>
+      <p>Halo! Chat langsung ke <b>Vince</b> — balasan menyusul. Isi nama, username Roblox, dan nomor WA. Nomor WA hanya dipakai untuk urusan pesananmu.</p>
       <input class="field" id="nameInput" type="text" maxlength="20" placeholder="Nama panggilan (mis: Rafi)" autocomplete="nickname">
       <input class="field" id="usnInput" type="text" maxlength="20" placeholder="Username Roblox" autocapitalize="off" spellcheck="false">
       <input class="field" id="waInput" type="tel" maxlength="16" placeholder="Nomor WA (08…)" autocomplete="tel">
@@ -1323,7 +1323,7 @@ const firebaseConfig = {
 
 // Fungsi Firebase diisi lewat import dinamis di akhir script,
 // supaya tombol chat tetap hidup walau Firebase gagal dimuat.
-let initializeApp, getAuth, onAuthStateChanged, signInAnonymously;
+let initializeApp, getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, GoogleAuthProvider, signInWithPopup;
 let getDatabase, ref, push, set, update, get, remove, onValue, query, limitToLast, serverTimestamp;
 let fbReady = false, fbError = null, app, auth, db;
 
@@ -1491,7 +1491,7 @@ function msgHTML(list){
     <div class="msg ${m.from === "buyer" ? "me" : "them"}">
       ${bubbleHTML(m)}
       <div class="mt">${fmtTime(m.ts)}${m.from === "buyer" ? tickHTML(m, adminReadAt, pending, i === lastOwn) : ""}</div>
-      <div class="aksi"><button type="button" data-aksi="salin" data-k="${m.key}">Salin</button><button type="button" data-aksi="balas" data-k="${m.key}">Balas</button>${m.from === "buyer" ? `<button type="button" data-aksi="hapus" data-k="${m.key}">Hapus</button>` : ""}</div>
+      <div class="aksi" ${m.dihapus ? "hidden" : ""}><button type="button" data-aksi="salin" data-k="${esc(m.key)}">Salin</button><button type="button" data-aksi="balas" data-k="${esc(m.key)}">Balas</button>${m.from === "buyer" ? `<button type="button" data-aksi="hapus" data-k="${esc(m.key)}">Hapus</button>` : ""}</div>
     </div>`).join("");
 }
 function paint(box, html){
@@ -1503,7 +1503,7 @@ function paint(box, html){
 function renderPanel(){
   g("chatTitle").textContent = "Chat Vince";
   g("codeVal").textContent = showCid(cid);
-  g("chatSub").textContent = "Tanpa daftar · balasan menyusul";
+  g("chatSub").textContent = "Balasan menyusul";
   if (!buyerName || !load("vbs_wa")){ showView("vName"); if (!g("nameInput").value) g("nameInput").value = buyerName; }
   else { showView("vBuyer"); paint("buyerMsgs", msgHTML(buyerMsgs)); }
   if (!fbReady){
@@ -1516,6 +1516,7 @@ function replyCount(){ return buyerMsgs.filter(m => m.from === "admin").length; 
 function markSeen(){ store(seenKey, String(replyCount())); setDot(0); }
 
 function openPanel(){
+  if (!sudahMasuk()){ lanjutChat = true; bukaDaftar(); say("Daftar dulu ya untuk chat"); return; }
   panelOpen = true;
   g("chatPanel").classList.add("open");
   markSeen();
@@ -1560,15 +1561,15 @@ function markRead(){
   }
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) markRead(); });
-async function ensureAnon(){
-  if (!auth.currentUser){ await signInAnonymously(auth); }
+async function ensureAkun(){
+  if (!sudahMasuk()){ bukaDaftar(); throw new Error("belum-daftar"); }
   user = auth.currentUser;
 }
 
 // kirim satu pesan (teks maks 500 karakter, foto maks ~230 KB sesuai Rules)
 async function sendBuyerPayload(payload, preview){
   if (payload.rahasia || /pass|sandi|\bpw\b/i.test(payload.text || "")) preview = "🔒 Data login";
-  await ensureAnon();
+  await ensureAkun();
   if (!unsubMsgs) startBuyerChat();
   const uid = cid;
   const r = push(ref(db, "messages/" + uid));
@@ -1638,6 +1639,7 @@ async function deliverBill(text){
 window.sendBillToChat = async text => {
   if (needFb()) return;
   if (typeof window.closeBill === "function") window.closeBill();
+  if (!sudahMasuk()){ pendingBill = text; openPanel(); return; }
   openPanel();
   if (!buyerName || !load("vbs_wa")){
     pendingBill = text;
@@ -1655,7 +1657,7 @@ g("nameForm").addEventListener("submit", async e => {
   const usn = g("usnInput").value.trim().slice(0, 20), wa = g("waInput").value.replace(/[^0-9+]/g, "");
   if (!usn){ say("Isi username Roblox dulu ya"); return; }
   if (!/^\+?\d{9,15}$/.test(wa)){ say("Nomor WA belum benar"); return; }
-  try { await ensureAnon(); }
+  try { await ensureAkun(); }
   catch (err){ console.error(err); say("Chat belum aktif — coba lagi nanti"); return; }
   buyerName = n;
   store("vbs_name", n);
@@ -1706,7 +1708,7 @@ g("recoverForm").addEventListener("submit", async e => {
   const code = g("recoverInput").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!CID_RE.test(code)){ say("Kode tidak valid"); return; }
   try {
-    await ensureAnon();
+    await ensureAkun();
     let snap = await get(ref(db, "chatMeta/" + code));
     if (!snap.exists()){
       const pesan = await get(ref(db, "messages/" + code));
@@ -1714,6 +1716,7 @@ g("recoverForm").addEventListener("submit", async e => {
       snap = { val: () => ({}) };
     }
     cid = code; store("vbs_cid", cid);
+    await set(ref(db, "akun/" + auth.currentUser.uid + "/cid"), code);
     buyerName = String((snap.val() && snap.val().name) || "Pembeli").slice(0, 20);
     store("vbs_name", buyerName);
     store("vbs_usn", String(snap.val().usn || ""));
@@ -1729,13 +1732,124 @@ g("recoverForm").addEventListener("submit", async e => {
   }
 });
 
+const sudahMasuk = () => !!(fbReady && auth.currentUser && auth.currentUser.emailVerified);
+let modeDaftar = true, sibuk = false, lanjutChat = false, siapUid = "", tunggu = 0;
+const pesanD = t => { g("dPesan").textContent = t; };
+function tampilAkun(){
+  const u = fbReady ? auth.currentUser : null, ok = sudahMasuk();
+  g("dForm").hidden = g("dLain").hidden = ok;
+  g("dAkun").hidden = !ok;
+  g("dUlang").hidden = !modeDaftar;
+  g("dLink").hidden = !(u && !u.emailVerified);
+  g("dJudul").textContent = ok ? "Akun Kamu" : modeDaftar ? "Daftar Akun" : "Masuk";
+  g("dKirim").textContent = modeDaftar ? "Daftar" : "Masuk";
+  g("dGanti").textContent = modeDaftar ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar";
+  g("daftarBtn").textContent = ok ? "👤 Akun saya" : "Belum punya akun? Daftar dulu ya";
+  if (ok) g("dSiapa").textContent = "Masuk sebagai " + u.email;
+}
+function bukaDaftar(){ tampilAkun(); g("daftarPage").classList.add("open"); }
+function tutupDaftar(){ g("daftarPage").classList.remove("open"); }
+function simpanProfil(m){
+  buyerName = String(m.name || "");
+  store("vbs_name", buyerName); store("vbs_usn", String(m.usn || "")); store("vbs_wa", String(m.wa || ""));
+}
+// setelah masuk: ambil chat milik akun ini, lalu lanjutkan yang tertunda
+async function setelahMasuk(){
+  const u = auth.currentUser;
+  if (!sudahMasuk() || siapUid === u.uid) return;
+  siapUid = u.uid;
+  try {
+    await u.getIdToken(true);
+    const alamat = ref(db, "akun/" + u.uid + "/cid");
+    const lama = (await get(alamat)).val();
+    if (CID_RE.test(lama || "") && lama !== cid){
+      cid = lama;
+      simpanProfil((await get(ref(db, "chatMeta/" + cid))).val() || {});
+    } else if (!lama) await set(alamat, cid);
+    store("vbs_cid", cid);
+  } catch (err){ console.error(err); siapUid = ""; say("Gagal memuat akun, muat ulang halaman"); return; }
+  clearInterval(tunggu); tampilAkun();
+  if (buyerName) startBuyerChat();
+  if (lanjutChat){
+    lanjutChat = false; tutupDaftar(); openPanel();
+    if (pendingBill && buyerName && load("vbs_wa")){ const t = pendingBill; pendingBill = null; deliverBill(t); }
+  } else tutupDaftar();
+}
+function tungguVerifikasi(){
+  clearInterval(tunggu);
+  tunggu = setInterval(async () => {
+    const u = auth.currentUser;
+    if (!u) return clearInterval(tunggu);
+    try { await u.reload(); } catch (e) { return; }
+    if (u.emailVerified){ clearInterval(tunggu); setelahMasuk(); }
+  }, 3000);
+}
+const SALAH = {
+  "auth/email-already-in-use": "Email sudah terdaftar. Silakan masuk.",
+  "auth/invalid-credential": "Email atau password salah.",
+  "auth/invalid-email": "Email tidak valid.",
+  "auth/too-many-requests": "Terlalu banyak percobaan. Coba lagi nanti.",
+  "auth/popup-closed-by-user": "Login Google dibatalkan.",
+  "auth/operation-not-allowed": "Metode login belum diaktifkan di Firebase.",
+  "auth/unauthorized-domain": "Domain belum ditambahkan di Firebase."
+};
+async function jalankan(fn){
+  if (sibuk || needFb()) return;
+  sibuk = true; pesanD("Memproses…");
+  try { await fn(); }
+  catch (e){ console.error(e); pesanD(SALAH[e.code] || "Gagal, coba lagi."); }
+  finally { sibuk = false; tampilAkun(); }
+}
+const TOKO = location.href.split(/[?#]/)[0];
+auth_ui();
+function auth_ui(){
+  g("daftarBtn").addEventListener("click", bukaDaftar);
+  g("daftarTutup").addEventListener("click", () => { lanjutChat = false; pendingBill = null; tutupDaftar(); });
+  g("dForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const email = g("dEmail").value.trim(), pass = g("dPass").value;
+    jalankan(async () => {
+      if (modeDaftar){
+        if (pass.length < 8) return pesanD("Password minimal 8 karakter.");
+        if (pass !== g("dUlang").value) return pesanD("Password ulang tidak sama.");
+        const { user: u } = await createUserWithEmailAndPassword(auth, email, pass);
+        modeDaftar = false;
+        await sendEmailVerification(u, { url: TOKO });
+        tungguVerifikasi();
+        pesanD("Link verifikasi terkirim. Cek email (dan folder Spam), lalu klik linknya.");
+      } else {
+        const { user: u } = await signInWithEmailAndPassword(auth, email, pass);
+        await u.reload();
+        if (!u.emailVerified){ tungguVerifikasi(); return pesanD("Email belum diverifikasi. Klik link di email dulu."); }
+        pesanD(""); await setelahMasuk();
+      }
+    });
+  });
+  g("dGoogle").addEventListener("click", () => jalankan(async () => { await signInWithPopup(auth, new GoogleAuthProvider()); pesanD(""); await setelahMasuk(); }));
+  g("dGanti").addEventListener("click", () => { modeDaftar = !modeDaftar; pesanD(""); tampilAkun(); });
+  g("dLupa").addEventListener("click", () => jalankan(async () => {
+    const email = g("dEmail").value.trim();
+    if (!email) return pesanD("Isi email dulu.");
+    await sendPasswordResetEmail(auth, email);
+    pesanD("Kalau email terdaftar, link ganti password sudah dikirim.");
+  }));
+  g("dLink").addEventListener("click", () => jalankan(async () => {
+    await sendEmailVerification(auth.currentUser, { url: TOKO });
+    tungguVerifikasi(); pesanD("Link verifikasi dikirim ulang.");
+  }));
+  g("dKeluar").addEventListener("click", () => jalankan(async () => {
+    closePanel(); await signOut(auth);
+    cid = newCid(); store("vbs_cid", cid); simpanProfil({}); pesanD(""); tutupDaftar();
+  }));
+}
+
 function startAuthWatch(){
   onAuthStateChanged(auth, u => {
     user = u || null;
     stopMsgs(); buyerMsgs = []; setDot(0);
-    if (!u && buyerName) signInAnonymously(auth).catch(() => {});   // pulihkan sesi, chat tetap sama (pakai kode chat)
-    if (user && buyerName) startBuyerChat();
-    if (panelOpen) renderPanel();
+    if (!u) siapUid = "";
+    tampilAkun();
+    if (sudahMasuk()) setelahMasuk();
   });
 }
 
@@ -1762,7 +1876,7 @@ g("rvSend").addEventListener("click", async () => {
   const btn = g("rvSend");
   btn.disabled = true;
   try {
-    await ensureAnon();
+    await ensureAkun();
     await set(ref(db, "reviews/" + rvId), { name: buyerName || "Pembeli", stars: rvStars, text: g("rvText").value.trim().slice(0, 200), ts: serverTimestamp() });
     store("vbs_rv_" + rvId, "1");
     g("rvOverlay").classList.remove("open");
@@ -1840,9 +1954,9 @@ function renderAccount(){
 async function loadAccount(){
   if (accFor !== cid) accMsgs = null;
   renderAccount();
-  if (!buyerName || !fbReady) return;
+  if (!buyerName || !fbReady || !sudahMasuk()) return;
   try {
-    await ensureAnon();
+    await ensureAkun();
     const snap = await get(ref(db, "messages/" + cid));
     const arr = []; snap.forEach(c => { arr.push({ key: c.key, ...c.val() }); });
     accMsgs = arr; accFor = cid; renderAccount();
@@ -1852,7 +1966,8 @@ async function loadAccount(){
   }
 }
 document.addEventListener("click", e => {
-  if (e.target.closest("#accBtn")){ g("accOverlay").classList.add("open"); loadAccount(); }
+  if (e.target.closest("#accBtn")){
+    if (!sudahMasuk()){ bukaDaftar(); return; } g("accOverlay").classList.add("open"); loadAccount(); }
   if (e.target.id === "accClose" || e.target.id === "accOverlay") g("accOverlay").classList.remove("open");
 });
 
@@ -1890,7 +2005,11 @@ document.addEventListener("click", async e => {
   } else if (b.dataset.aksi === "hapus"){
     if (needFb() || m.from !== "buyer") return;
     if (!confirm("Hapus pesan ini?")) return;
-    try { await remove(ref(db, "messages/" + cid + "/" + m.key)); }
+    try {
+      const terakhir = buyerMsgs.length && buyerMsgs[buyerMsgs.length - 1].key === m.key;
+      await set(ref(db, "messages/" + cid + "/" + m.key), { from: "buyer", ts: m.ts, text: "🚫 Pesan ini telah dihapus", dihapus: true });
+      if (terakhir) await update(ref(db, "chatMeta/" + cid), { last: "🚫 Pesan dihapus" });
+    }
     catch (err){ console.error(err); alert("Gagal menghapus pesan."); }
   }
 });
@@ -1904,9 +2023,9 @@ try {
     import(B + "firebase-database.js")
   ]);
   ({ initializeApp } = A1);
-  ({ getAuth, onAuthStateChanged, signInAnonymously } = A2);
+  ({ getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, GoogleAuthProvider, signInWithPopup } = A2);
   ({ getDatabase, ref, push, set, update, get, remove, onValue, query, limitToLast, serverTimestamp } = A3);
-  app  = initializeApp(firebaseConfig);
+  app  = initializeApp(firebaseConfig, "akun");
   auth = getAuth(app);
   db   = getDatabase(app);
   fbReady = true;
@@ -2489,9 +2608,12 @@ body{padding-top:var(--bar)}
 #topBar a{font:700 12px var(--font-mono);color:#fff;background:#111;padding:8px 10px;text-decoration:none;white-space:nowrap;box-shadow:3px 3px 0 var(--red)}
 .controls{top:var(--bar)!important}
 .cat-title{scroll-margin-top:calc(var(--bar) + 110px)}
+.tb-kanan{display:flex;align-items:center;gap:8px;margin-left:auto;min-width:0}
+#daftarBtn{background:none;border:0;color:#111;font:700 11px/1.3 var(--font-mono);text-decoration:underline;text-align:right;cursor:pointer;min-width:0}
+@media (max-width:480px){#topBar .tb-nama{display:none}}
 @media (max-width:350px){#topBar .tb-nama{font-size:17px}#topBar a{font-size:11px}}
 </style>
-<div id="topBar"><span class="tb-nama">VINCE <i>BLOXSTORE</i></span><a href="https://wa.me/6287720390556" target="_blank" rel="noopener">WA 087720390556</a></div>
+<div id="topBar"><span class="tb-nama">VINCE <i>BLOXSTORE</i></span><div class="tb-kanan"><button type="button" id="daftarBtn">Belum punya akun? Daftar dulu ya</button><a href="https://wa.me/6287720390556" target="_blank" rel="noopener">WA 087720390556</a></div></div>
 <style>
 /* ---------- interaktif ---------- */
 .fx-pop{position:fixed;z-index:700;pointer-events:none;translate:-50% -50%;font:400 24px var(--font-display);letter-spacing:.05em;color:var(--red);-webkit-text-stroke:5px #fff;paint-order:stroke fill;white-space:nowrap}
@@ -2701,6 +2823,7 @@ body{padding-top:var(--bar)}
 #balasBar div{flex:1;min-width:0;border-left:4px solid var(--red);padding-left:8px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #balasBar button{background:none;border:0;font-size:18px;color:var(--red);cursor:pointer}
 .msg .bubble{cursor:pointer}
+@media (pointer:coarse){.msg .bubble,.msg .bubble *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 </style>
 <style id="aksiBuka"></style>
 <script>
@@ -2719,13 +2842,55 @@ window.pasangBalas=(text,input,ruang)=>{
   window.balasan={text,ruang};
   input.focus();
 };
-document.addEventListener('click',e=>{
-  const bubble=e.target.closest('.msg .bubble');
-  if(!bubble || e.target.closest('button,a,img')) return;
-  const b=bubble.closest('.msg').querySelector('[data-k]'); if(!b) return;
-  pesanBuka=pesanBuka===b.dataset.k?'':b.dataset.k;
-  document.getElementById('aksiBuka').textContent=pesanBuka?'.msg:has([data-k="'+CSS.escape(pesanBuka)+'"]) .aksi{display:flex}':'';
+// tekan tahan pesan (atau klik kanan) untuk Salin / Balas / Hapus
+let tahan=0, awalX=0, awalY=0, baruDitahan=false;
+const bukaAksi=k=>{
+  pesanBuka=k;
+  document.getElementById('aksiBuka').textContent=k?'.msg:has([data-k="'+CSS.escape(k)+'"]) .aksi{display:flex}':'';
+};
+const kunciPesan=el=>{
+  const bubble=el.closest('.msg .bubble');
+  const b=bubble && bubble.closest('.msg').querySelector('[data-k]');
+  return b ? b.dataset.k : '';
+};
+const batalTahan=()=>clearTimeout(tahan);
+document.addEventListener('pointerdown',e=>{
+  baruDitahan=false; batalTahan();
+  const k=kunciPesan(e.target);
+  if(!k || e.button>0) return;
+  awalX=e.clientX; awalY=e.clientY;
+  tahan=setTimeout(()=>{ baruDitahan=true; bukaAksi(k); if(navigator.vibrate) navigator.vibrate(30); },450);
 });
+document.addEventListener('pointermove',e=>{ if(Math.hypot(e.clientX-awalX,e.clientY-awalY)>10) batalTahan(); });
+['pointerup','pointercancel','scroll'].forEach(n=>document.addEventListener(n,batalTahan,true));
+document.addEventListener('contextmenu',e=>{
+  const k=kunciPesan(e.target);
+  if(!k) return;
+  e.preventDefault(); batalTahan(); baruDitahan=true; bukaAksi(k);
+});
+document.addEventListener('click',e=>{
+  if(baruDitahan){ baruDitahan=false; e.preventDefault(); e.stopPropagation(); return; }  // jangan ikut membuka foto
+  const aksi=e.target.closest('[data-aksi]');
+  if(aksi){ if(aksi.dataset.aksi!=='salin') setTimeout(()=>bukaAksi(''),0); return; }
+  if(pesanBuka) bukaAksi('');
+},true);
 </script>
+<div class="overlay" id="daftarPage" style="z-index:330"><div class="bill-panel">
+  <div class="bill-head"><div class="bill-head-title" id="dJudul">Daftar Akun</div><button class="bill-close" type="button" id="daftarTutup">✕</button></div>
+  <form id="dForm">
+    <input class="field" id="dEmail" type="email" placeholder="Email" autocomplete="email" required>
+    <input class="field" id="dPass" type="password" placeholder="Password (min. 8, bukan password Roblox)" style="margin-top:10px" required>
+    <input class="field" id="dUlang" type="password" placeholder="Ulangi password" style="margin-top:10px">
+    <div class="bill-actions"><button class="btn btn-red" id="dKirim">Daftar</button></div>
+  </form>
+  <div id="dLain" class="bill-actions">
+    <button type="button" class="btn btn-outline" id="dGoogle">Lanjut dengan Google</button>
+    <button type="button" class="btn btn-ghost" id="dGanti">Sudah punya akun? Masuk</button>
+    <button type="button" class="btn btn-ghost" id="dLupa">Lupa password</button>
+    <button type="button" class="btn btn-ghost" id="dLink" hidden>Kirim ulang link verifikasi</button>
+  </div>
+  <div id="dAkun" hidden><p id="dSiapa" style="word-break:break-all"></p><div class="bill-actions"><button type="button" class="btn btn-red" id="dKeluar">Keluar</button></div></div>
+  <p id="dPesan" role="status" style="margin-top:12px;font-weight:700;color:var(--red)"></p>
+</div></div>
 </body>
 </html>
