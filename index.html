@@ -1323,7 +1323,7 @@ const firebaseConfig = {
 
 // Fungsi Firebase diisi lewat import dinamis di akhir script,
 // supaya tombol chat tetap hidup walau Firebase gagal dimuat.
-let initializeApp, getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, GoogleAuthProvider, signInWithPopup;
+let initializeApp, getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, sendPasswordResetEmail, GoogleAuthProvider, signInWithPopup;
 let getDatabase, ref, push, set, update, get, remove, onValue, query, limitToLast, serverTimestamp;
 let fbReady = false, fbError = null, app, auth, db;
 
@@ -1732,20 +1732,19 @@ g("recoverForm").addEventListener("submit", async e => {
   }
 });
 
-const sudahMasuk = () => !!(fbReady && auth.currentUser && auth.currentUser.emailVerified);
-let modeDaftar = true, sibuk = false, lanjutChat = false, siapUid = "", tunggu = 0;
+const sudahMasuk = () => !!(fbReady && auth.currentUser && !auth.currentUser.isAnonymous);
+let modeDaftar = true, sibuk = false, lanjutChat = false, siapUid = "";
 const pesanD = t => { g("dPesan").textContent = t; };
 function tampilAkun(){
   const u = fbReady ? auth.currentUser : null, ok = sudahMasuk();
   g("dForm").hidden = g("dLain").hidden = ok;
   g("dAkun").hidden = !ok;
-  g("dUlang").hidden = !modeDaftar;
-  g("dLink").hidden = !(u && !u.emailVerified);
+  g("dUlang").hidden = g("dUser").hidden = !modeDaftar;
   g("dJudul").textContent = ok ? "Akun Kamu" : modeDaftar ? "Daftar Akun" : "Masuk";
   g("dKirim").textContent = modeDaftar ? "Daftar" : "Masuk";
   g("dGanti").textContent = modeDaftar ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar";
   g("daftarBtn").textContent = ok ? "👤 Akun saya" : "Belum punya akun? Daftar dulu ya";
-  if (ok) g("dSiapa").textContent = "Masuk sebagai " + u.email;
+  if (ok) g("dSiapa").textContent = "Masuk sebagai " + (u.displayName ? u.displayName + " · " : "") + u.email;
 }
 function bukaDaftar(){ tampilAkun(); g("daftarPage").classList.add("open"); }
 function tutupDaftar(){ g("daftarPage").classList.remove("open"); }
@@ -1768,21 +1767,12 @@ async function setelahMasuk(){
     } else if (!lama) await set(alamat, cid);
     store("vbs_cid", cid);
   } catch (err){ console.error(err); siapUid = ""; say("Gagal memuat akun, muat ulang halaman"); return; }
-  clearInterval(tunggu); tampilAkun();
+  tampilAkun();
   if (buyerName) startBuyerChat();
   if (lanjutChat){
     lanjutChat = false; tutupDaftar(); openPanel();
     if (pendingBill && buyerName && load("vbs_wa")){ const t = pendingBill; pendingBill = null; deliverBill(t); }
   } else tutupDaftar();
-}
-function tungguVerifikasi(){
-  clearInterval(tunggu);
-  tunggu = setInterval(async () => {
-    const u = auth.currentUser;
-    if (!u) return clearInterval(tunggu);
-    try { await u.reload(); } catch (e) { return; }
-    if (u.emailVerified){ clearInterval(tunggu); setelahMasuk(); }
-  }, 3000);
 }
 const SALAH = {
   "auth/email-already-in-use": "Email sudah terdaftar. Silakan masuk.",
@@ -1800,14 +1790,6 @@ async function jalankan(fn){
   catch (e){ console.error(e); pesanD(SALAH[e.code] || "Gagal (" + (e.code || e.message) + ")"); }
   finally { sibuk = false; tampilAkun(); }
 }
-const TOKO = location.href.split(/[?#]/)[0];
-async function kirimLink(u){
-  try { await sendEmailVerification(u, { url: TOKO }); }
-  catch (e){
-    if (!/continue-uri/.test(e.code || "")) throw e;
-    await sendEmailVerification(u);   // kirim tanpa tombol balik ke toko
-  }
-}
 auth_ui();
 function auth_ui(){
   g("daftarBtn").addEventListener("click", bukaDaftar);
@@ -1817,19 +1799,15 @@ function auth_ui(){
     const email = g("dEmail").value.trim(), pass = g("dPass").value;
     jalankan(async () => {
       if (modeDaftar){
+        const nama = g("dUser").value.trim();
+        if (!/^[A-Za-z0-9._ -]{3,20}$/.test(nama)) return pesanD("Username 3–20 karakter (huruf, angka, spasi, titik, _ atau -).");
         if (pass.length < 8) return pesanD("Password minimal 8 karakter.");
         if (pass !== g("dUlang").value) return pesanD("Password ulang tidak sama.");
         const { user: u } = await createUserWithEmailAndPassword(auth, email, pass);
-        modeDaftar = false;
-        await kirimLink(u);
-        tungguVerifikasi();
-        pesanD("Link verifikasi terkirim. Cek email (dan folder Spam), lalu klik linknya.");
-      } else {
-        const { user: u } = await signInWithEmailAndPassword(auth, email, pass);
-        await u.reload();
-        if (!u.emailVerified){ tungguVerifikasi(); return pesanD("Email belum diverifikasi. Klik link di email dulu."); }
-        pesanD(""); await setelahMasuk();
-      }
+        await updateProfile(u, { displayName: nama });
+        g("nameInput").value = nama;
+      } else await signInWithEmailAndPassword(auth, email, pass);
+      pesanD(""); await setelahMasuk();
     });
   });
   g("dGoogle").addEventListener("click", () => jalankan(async () => { await signInWithPopup(auth, new GoogleAuthProvider()); pesanD(""); await setelahMasuk(); }));
@@ -1839,10 +1817,6 @@ function auth_ui(){
     if (!email) return pesanD("Isi email dulu.");
     await sendPasswordResetEmail(auth, email);
     pesanD("Kalau email terdaftar, link ganti password sudah dikirim.");
-  }));
-  g("dLink").addEventListener("click", () => jalankan(async () => {
-    await kirimLink(auth.currentUser);
-    tungguVerifikasi(); pesanD("Link verifikasi dikirim ulang.");
   }));
   g("dKeluar").addEventListener("click", () => jalankan(async () => {
     closePanel(); await signOut(auth);
@@ -2030,7 +2004,7 @@ try {
     import(B + "firebase-database.js")
   ]);
   ({ initializeApp } = A1);
-  ({ getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, GoogleAuthProvider, signInWithPopup } = A2);
+  ({ getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, sendPasswordResetEmail, GoogleAuthProvider, signInWithPopup } = A2);
   ({ getDatabase, ref, push, set, update, get, remove, onValue, query, limitToLast, serverTimestamp } = A3);
   app  = initializeApp(firebaseConfig, "akun");
   auth = getAuth(app);
@@ -2885,7 +2859,8 @@ document.addEventListener('click',e=>{
 <div class="overlay" id="daftarPage" style="z-index:330"><div class="bill-panel">
   <div class="bill-head"><div class="bill-head-title" id="dJudul">Daftar Akun</div><button class="bill-close" type="button" id="daftarTutup">✕</button></div>
   <form id="dForm">
-    <input class="field" id="dEmail" type="email" placeholder="Email" autocomplete="email" required>
+    <input class="field" id="dUser" maxlength="20" placeholder="Username" autocomplete="nickname" autocapitalize="off" spellcheck="false" style="margin-bottom:10px">
+    <input class="field" id="dEmail" type="email" placeholder="Gmail" autocomplete="email" required>
     <input class="field" id="dPass" type="password" placeholder="Password (min. 8, bukan password Roblox)" style="margin-top:10px" required>
     <input class="field" id="dUlang" type="password" placeholder="Ulangi password" style="margin-top:10px">
     <div class="bill-actions"><button class="btn btn-red" id="dKirim">Daftar</button></div>
@@ -2894,7 +2869,6 @@ document.addEventListener('click',e=>{
     <button type="button" class="btn btn-outline" id="dGoogle">Lanjut dengan Google</button>
     <button type="button" class="btn btn-ghost" id="dGanti">Sudah punya akun? Masuk</button>
     <button type="button" class="btn btn-ghost" id="dLupa">Lupa password</button>
-    <button type="button" class="btn btn-ghost" id="dLink" hidden>Kirim ulang link verifikasi</button>
   </div>
   <div id="dAkun" hidden><p id="dSiapa" style="word-break:break-all"></p><div class="bill-actions"><button type="button" class="btn btn-red" id="dKeluar">Keluar</button></div></div>
   <p id="dPesan" role="status" style="margin-top:12px;font-weight:700;color:var(--red)"></p>
