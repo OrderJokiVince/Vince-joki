@@ -1732,15 +1732,36 @@ g("recoverForm").addEventListener("submit", async e => {
   }
 });
 
-const sudahMasuk = () => !!(fbReady && auth.currentUser && !auth.currentUser.isAnonymous);
+const sudahMasuk = () => !!(fbReady && auth.currentUser && sah === auth.currentUser.uid);
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyL4P3Bp3kZqIJQI8-94iESNgEAQypScUvuUM__MnG7qoABMZNa_2YDGz3w7mXjI5ctxg/exec";
+let sah = "";   // uid yang sudah terverifikasi
+async function cekSah(){
+  const u = auth.currentUser;
+  if (!u || u.isAnonymous) return false;
+  const ok = u.providerData.some(p => p.providerId === "google.com") || (await get(ref(db, "verified/" + u.uid))).val() === true;
+  if (ok) sah = u.uid;
+  return ok;
+}
+async function mintaServer(aksi, kode){
+  const token = await auth.currentUser.getIdToken();
+  const r = await (await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify({ aksi, kode, token }) })).json();
+  if (!r.ok) pesanD(r.pesan);
+  return r.ok;
+}
+async function lanjutkan(){
+  if (await cekSah()){ pesanD(""); await setelahMasuk(); }
+  else if (await mintaServer("kirim")) pesanD("Kode terkirim. Berlaku 10 menit.");
+}
 let modeDaftar = true, sibuk = false, lanjutChat = false, siapUid = "";
 const pesanD = t => { g("dPesan").textContent = t; };
 function tampilAkun(){
   const u = fbReady ? auth.currentUser : null, ok = sudahMasuk();
-  g("dForm").hidden = g("dLain").hidden = ok;
+  const perluKode = !!u && !u.isAnonymous && !ok;
+  g("dForm").hidden = g("dLain").hidden = ok || perluKode;
+  g("dKodeBox").hidden = !perluKode;
   g("dAkun").hidden = !ok;
   g("dUlang").hidden = g("dUser").hidden = !modeDaftar;
-  g("dJudul").textContent = ok ? "Akun Kamu" : modeDaftar ? "Daftar Akun" : "Masuk";
+  g("dJudul").textContent = ok ? "Akun Kamu" : perluKode ? "Verifikasi" : modeDaftar ? "Daftar Akun" : "Masuk";
   g("dKirim").textContent = modeDaftar ? "Daftar" : "Masuk";
   g("dGanti").textContent = modeDaftar ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar";
   g("daftarBtn").textContent = ok ? "👤 Akun saya" : "Belum punya akun? Daftar dulu ya";
@@ -1807,10 +1828,20 @@ function auth_ui(){
         await updateProfile(u, { displayName: nama });
         g("nameInput").value = nama;
       } else await signInWithEmailAndPassword(auth, email, pass);
-      pesanD(""); await setelahMasuk();
+      await lanjutkan();
     });
   });
-  g("dGoogle").addEventListener("click", () => jalankan(async () => { await signInWithPopup(auth, new GoogleAuthProvider()); pesanD(""); await setelahMasuk(); }));
+  g("dKodeBox").addEventListener("submit", e => {
+    e.preventDefault();
+    const kode = g("dKode").value.trim();
+    jalankan(async () => {
+      if (!/^\d{6}$/.test(kode)) return pesanD("Isi 6 digit kodenya.");
+      if (await mintaServer("cek", kode)){ g("dKode").value = ""; await lanjutkan(); }
+    });
+  });
+  g("dUlangKode").addEventListener("click", () => jalankan(async () => { if (await mintaServer("kirim")) pesanD("Kode baru terkirim."); }));
+  g("dBatalKode").addEventListener("click", () => g("dKeluar").click());
+  g("dGoogle").addEventListener("click", () => jalankan(async () => { await signInWithPopup(auth, new GoogleAuthProvider()); await lanjutkan(); }));
   g("dGanti").addEventListener("click", () => { modeDaftar = !modeDaftar; pesanD(""); tampilAkun(); });
   g("dLupa").addEventListener("click", () => jalankan(async () => {
     const email = g("dEmail").value.trim();
@@ -1828,9 +1859,9 @@ function startAuthWatch(){
   onAuthStateChanged(auth, u => {
     user = u || null;
     stopMsgs(); buyerMsgs = []; setDot(0);
-    if (!u) siapUid = "";
+    if (!u){ siapUid = ""; sah = ""; }
     tampilAkun();
-    if (sudahMasuk()) setelahMasuk();
+    cekSah().then(ok => { tampilAkun(); if (ok) setelahMasuk(); }).catch(err => console.error("verifikasi:", err));
   });
 }
 
@@ -2870,8 +2901,321 @@ document.addEventListener('click',e=>{
     <button type="button" class="btn btn-ghost" id="dGanti">Sudah punya akun? Masuk</button>
     <button type="button" class="btn btn-ghost" id="dLupa">Lupa password</button>
   </div>
+  <form id="dKodeBox" hidden>
+    <p class="review-hint">Kode 6 digit dikirim ke Gmail kamu. Cek juga folder Spam.</p>
+    <input class="field" id="dKode" inputmode="numeric" maxlength="6" placeholder="Kode 6 digit" autocomplete="one-time-code">
+    <div class="bill-actions"><button class="btn btn-red" id="dCek">Verifikasi</button><button type="button" class="btn btn-ghost" id="dUlangKode">Kirim ulang kode</button><button type="button" class="btn btn-ghost" id="dBatalKode">Keluar</button></div>
+  </form>
   <div id="dAkun" hidden><p id="dSiapa" style="word-break:break-all"></p><div class="bill-actions"><button type="button" class="btn btn-red" id="dKeluar">Keluar</button></div></div>
   <p id="dPesan" role="status" style="margin-top:12px;font-weight:700;color:var(--red)"></p>
 </div></div>
+<style id="menuPesan">
+.msg .aksi{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:800;flex-direction:column;gap:0;width:230px;margin:0;background:#fff;border:3px solid #111;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.msg .aksi button{width:100%;padding:15px 18px;text-align:left;text-decoration:none;font-size:15px;color:#111!important;border-bottom:1px solid #ddd}
+.msg .aksi button:last-child{border-bottom:0}
+.msg .aksi button[data-aksi="hapus"]{color:#e30613!important}
+</style>
+<!-- Ikon: mengganti emoji di tampilan -->
+<style>.ik{width:1.15em;height:1.15em;vertical-align:-.2em;display:inline-block;flex:none}.q-chip::before{content:""!important}</style>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.383.0/dist/umd/lucide.min.js"></script>
+<script>
+(function(){
+  if (!window.lucide) return;   // gagal dimuat: emoji tetap tampil
+  const PETA = {'👤':'User','📖':'BookOpen','⭐':'Star','📦':'Package','⏳':'Hourglass','❓':'CircleHelp','✏':'Pencil','⚔':'Swords','🍎':'Apple','🔥':'Flame','💬':'MessageCircle','📷':'Camera','⬇':'Download','⬆':'Upload','🎥':'Video','📢':'Megaphone','↩':'Reply','🧮':'Calculator','🔁':'Repeat','🧾':'Receipt','📝':'FilePen','🔒':'Lock','🥇':'Medal','💎':'Gem','👑':'Crown','🏆':'Trophy','😴':'Moon','⏸':'Pause','💳':'CreditCard','✅':'CircleCheck','📅':'Calendar','🔔':'Bell','🔕':'BellOff','🛠':'Wrench','🗑':'Trash2','💰':'Banknote','📋':'ClipboardList','🕓':'Clock','⚑':'Flag','🎟':'Ticket','📱':'Smartphone','▶':'Play','🟢':'CircleCheck','📲':'Smartphone','👇':'ArrowDown','👆':'ArrowUp','🏷':'Tag','🎁':'Gift','⚠':'TriangleAlert','🙏':'Heart'};
+  const POLA = new RegExp('(' + Object.keys(PETA).join('|') + ')\\uFE0F?', 'gu');
+  const LEWATI = 'script,style,svg,textarea,input,.receipt';
+  function olah(n){
+    const induk = n.parentElement, teks = n.nodeValue;
+    POLA.lastIndex = 0;
+    if (!induk || !POLA.test(teks) || induk.closest(LEWATI)) return;
+    // isi pesan chat dibiarkan apa adanya, kecuali tombol di dalamnya
+    if (induk.closest('.bubble') && !induk.closest('button')) return;
+    if (induk.tagName === 'OPTION'){ n.nodeValue = teks.replace(POLA, '').trim(); return; }
+    const hasil = document.createDocumentFragment();
+    teks.split(POLA).forEach((bagian, i) => {
+      if (i % 2 === 0){ if (bagian) hasil.append(bagian); return; }
+      const data = lucide[PETA[bagian]] || (lucide.icons && lucide.icons[PETA[bagian]]);
+      if (!data){ hasil.append(bagian); return; }
+      const ikon = lucide.createElement(data);
+      ikon.setAttribute('class', 'ik'); ikon.setAttribute('aria-hidden', 'true');
+      hasil.append(ikon);
+    });
+    n.replaceWith(hasil);
+  }
+  function telusuri(akar){
+    if (akar.nodeType === 3) return olah(akar);
+    if (akar.nodeType !== 1) return;
+    const w = document.createTreeWalker(akar, NodeFilter.SHOW_TEXT), daftar = [];
+    while (w.nextNode()) daftar.push(w.currentNode);
+    daftar.forEach(olah);
+  }
+  telusuri(document.body);
+  new MutationObserver(perubahan => perubahan.forEach(p => {
+    if (p.type === 'characterData') olah(p.target);
+    else p.addedNodes.forEach(telusuri);
+  })).observe(document.body, { childList: true, subtree: true, characterData: true });
+})();
+</script>
+<style>
+#lawanBtn{display:block;margin-top:12px;width:100%;padding:13px;background:#111;color:#fff;border:3px solid #111;box-shadow:5px 5px 0 var(--red);font:400 19px var(--font-display);letter-spacing:.05em;cursor:pointer}
+#arena{position:fixed;inset:0;z-index:620;overflow-y:auto;background:#f4f1e8;color:#111;display:none;padding:14px 12px 30px;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#arena.open{display:block}
+#arena .isi{max-width:480px;margin:0 auto;text-align:center}
+#arena h2{font:400 34px var(--font-display);letter-spacing:.05em;text-shadow:3px 3px 0 var(--red)}
+#arena .panel{border:4px solid #111;background:#fff;box-shadow:6px 6px 0 #111;margin:12px 0;overflow:hidden}
+#arena svg{display:block;width:100%;height:auto}
+#arena .hp{height:18px;border:3px solid #111;background:#fff}
+#arena .hp i{display:block;height:100%;width:100%;background:var(--red);transition:width .15s}
+#arena button{width:100%;padding:16px;margin-top:10px;font:400 26px var(--font-display);letter-spacing:.06em;border:3px solid #111;box-shadow:4px 4px 0 #111;background:var(--red);color:#fff;cursor:pointer}
+#arena button.tutupArena{background:#fff;color:#111;font-size:18px;padding:10px}
+#arena button:active{translate:3px 3px;box-shadow:1px 1px 0 #111}
+#arena .kata{font:900 30px var(--font-display);fill:var(--red);stroke:#fff;stroke-width:6px;paint-order:stroke}
+</style>
+<div id="arena" role="dialog" aria-label="Mini game" data-lenis-prevent><div class="isi">
+  <h2>VINCE vs RAJA GRINDING</h2>
+  <div class="hp"><i id="hpIsi"></i></div>
+  <div class="panel"><svg id="medan" viewBox="0 0 360 260">
+    <g stroke="#111" opacity=".25" id="garisAksi"></g>
+    <g transform="translate(75 150)" stroke="#111" stroke-width="4" stroke-linejoin="round"><g id="pahlawan">
+      <path d="M-28 34Q0 24 28 34L38 88H-38Z" fill="#e30613"/><circle r="34" fill="#fff"/>
+      <path d="M-34-8L-26-30L-12-18L0-34L12-20L24-32L34-8Q0-20-34-8Z" fill="#111"/>
+      <circle cx="-10" cy="0" r="3" fill="#111"/><circle cx="14" cy="0" r="3" fill="#111"/><path d="M-6 16Q4 24 16 14" fill="none"/>
+      <path d="M32 50L74 4" stroke-width="9" fill="none"/></g></g>
+    <g transform="translate(260 148)" stroke="#111" stroke-width="4" stroke-linejoin="round"><g id="monster">
+      <path d="M-70 85Q-90-20-40-55L-55-95L-15-68Q0-74 15-68L55-95L40-55Q90-20 70 85Z" fill="#111"/>
+      <g id="mata" stroke="#fff"><path d="M-40-30L-12-18M40-30L12-18"/><circle cx="-24" cy="-10" r="7" fill="#fff"/><circle cx="24" cy="-10" r="7" fill="#fff"/></g>
+      <path d="M-34 24L-22 40L-10 24L0 40L12 24L24 40L34 24Z" fill="#fff"/></g></g>
+    <g id="efek"></g>
+    <rect x="8" y="8" width="344" height="40" fill="#fff" stroke="#111" stroke-width="3"/>
+    <text id="ucap" x="180" y="33" text-anchor="middle" font-size="14" font-weight="700" fill="#111"></text>
+  </svg></div>
+  <button type="button" id="serang">SERANG!</button>
+  <button type="button" class="tutupArena">Kabur dulu</button>
+</div></div>
+<script>
+(function(){
+  const el=id=>document.getElementById(id), arena=el('arena');
+  const tombol=document.createElement('button');
+  tombol.type='button'; tombol.id='lawanBtn'; tombol.textContent='JANGAN DIPENCET!';
+  el('ceritaBtn').after(tombol);
+  const garis=Array.from({length:30},(_,i)=>{const a=i/30*Math.PI*2;return '<path d="M'+(180+Math.cos(a)*150)+' '+(150+Math.sin(a)*120)+'L'+(180+Math.cos(a)*400)+' '+(150+Math.sin(a)*340)+'" stroke-width="'+(i%3?2:5)+'"/>';}).join('');
+  el('garisAksi').innerHTML=garis;
+  let hp=100, mulai=0, kena=0;
+  const acak=a=>a[Math.floor(Math.random()*a.length)];
+  const terbaik=()=>{ try{ return Number(localStorage.getItem('vbs_boss'))||0; }catch(e){ return 0; } };
+  function ulang(){
+    hp=100; mulai=0; kena=0;
+    el('hpIsi').style.width='100%';
+    el('ucap').textContent='RAJA GRINDING: "Level kamu masih segitu?!"';
+    el('monster').removeAttribute('transform'); el('efek').innerHTML='';
+    el('mata').style.display=''; el('serang').textContent='SERANG!';
+  }
+  tombol.onclick=()=>{ ulang(); arena.classList.add('open'); arena.scrollTop=0; document.body.style.overflow='hidden'; };
+  arena.querySelector('.tutupArena').onclick=()=>{ arena.classList.remove('open'); document.body.style.overflow=''; };
+  el('serang').onclick=()=>{
+    if(hp<=0) return ulang();
+    if(!mulai) mulai=Date.now();
+    kena++;
+    const kritis=kena%7===0;
+    hp=Math.max(0,hp-(kritis?12:3));
+    el('hpIsi').style.width=hp+'%';
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('class','kata'); t.setAttribute('text-anchor','middle');
+    t.setAttribute('x',180+Math.random()*130); t.setAttribute('y',90+Math.random()*120);
+    t.textContent=kritis?'KRITIS!!':acak(['BAM!','DUAR!','SLASH!','CIAT!','BUK!','ZRAAK!']);
+    el('efek').appendChild(t); setTimeout(()=>t.remove(),350);
+    el('monster').animate([{translate:'0 0'},{translate:'14px -4px'},{translate:'0 0'}],{duration:130});
+    el('pahlawan').animate([{translate:'0 0'},{translate:(kritis?90:45)+'px -12px'},{translate:'0 0'}],{duration:180});
+    if(navigator.vibrate) navigator.vibrate(kritis?40:10);
+    if(hp>60) el('ucap').textContent=kena%4?el('ucap').textContent:acak(['RAJA: "Geli doang itu."','RAJA: "Masih 2000 level lagi!"','VINCE: "Santai, baru pemanasan."']);
+    else if(hp>25) el('ucap').textContent=acak(['RAJA: "Eh... kok sakit?"','VINCE: "Ini belum mode serius!"','RAJA: "Curang, kamu gak tidur ya?!"']);
+    else if(hp>0) el('ucap').textContent=acak(['RAJA: "Ampun, nego dulu!"','VINCE: "SEDIKIT LAGI!!"']);
+    else {
+      const detik=(Date.now()-mulai)/1000, lama=terbaik(), rekor=!lama||detik<lama;
+      if(rekor) try{ localStorage.setItem('vbs_boss',detik); }catch(e){}
+      el('ucap').textContent='K.O.! '+detik.toFixed(1)+' detik'+(rekor?' · REKOR BARU!':' · rekor: '+lama.toFixed(1));
+      el('monster').setAttribute('transform','rotate(80 0 40)'); el('mata').style.display='none';
+      el('efek').innerHTML='<text class="kata" x="180" y="90" text-anchor="middle" style="font-size:52px">TAMAT!</text>';
+      el('serang').textContent='LAWAN LAGI';
+    }
+  };
+})();
+</script>
+<style>
+#lawanBtn{display:none!important}
+#gameBtn{display:block;margin-top:12px;width:100%;padding:13px;background:#111;color:#fff;border:3px solid #111;box-shadow:5px 5px 0 var(--red);font:400 19px var(--font-display);letter-spacing:.05em;cursor:pointer}
+#game{position:fixed;inset:0;z-index:610;overflow-y:auto;background:#f4f1e8;color:#111;display:none;padding:14px 12px 30px;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#game.open{display:block}
+#game .isi{max-width:480px;margin:0 auto;text-align:center}
+#game h2{font:400 32px var(--font-display);letter-spacing:.05em;text-shadow:3px 3px 0 var(--red);margin-bottom:10px}
+#game .panel{border:4px solid #111;background:#fff;box-shadow:6px 6px 0 #111;padding:14px;margin-bottom:14px;font-size:15px;line-height:1.55}
+#game button{display:block;width:100%;padding:14px;margin-top:10px;font:400 20px var(--font-display);letter-spacing:.05em;background:#fff;color:#111;border:3px solid #111;box-shadow:4px 4px 0 #111;cursor:pointer}
+#game button.benar{background:#111;color:#fff}
+#game button.salah{background:var(--red);color:#fff}
+#game canvas{display:block;width:100%;border:4px solid #111;background:#fff;box-shadow:6px 6px 0 #111;touch-action:none}
+</style>
+<div id="game" role="dialog" aria-label="Game" data-lenis-prevent><div class="isi"><h2 id="gJudul"></h2><div id="gIsi"></div><button type="button" id="gKembali"></button></div></div>
+<script>
+(function(){
+  const el=id=>document.getElementById(id), kotak=el('game'), isi=el('gIsi');
+  let layar='menu', putaran=0, waktu=0;
+  const baca=k=>{ try{ return Number(localStorage.getItem(k))||0; }catch(e){ return 0; } };
+  const simpan=(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
+  const tombol=(teks,aksi)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=teks; b.onclick=()=>aksi(b); isi.appendChild(b); return b; };
+  function ganti(nama,judul){
+    layar=nama; cancelAnimationFrame(putaran); clearTimeout(waktu);
+    isi.innerHTML=''; el('gJudul').textContent=judul; kotak.scrollTop=0;
+    el('gKembali').textContent=nama==='menu'?'Tutup':'← Menu game';
+  }
+  const panel=teks=>{ const p=document.createElement('div'); p.className='panel'; p.textContent=teks; isi.appendChild(p); return p; };
+  function menu(){
+    ganti('menu','PILIH GAME');
+    tombol('Kuis Blox Fruits',kuis);
+    tombol('Lari Vince',lari);
+    tombol('Petualangan Pilihan',()=>cerita('awal'));
+    tombol('Lawan Raja Grinding',()=>{ const b=el('lawanBtn'); if(b) b.click(); });
+  }
+  /* ---------- kuis ---------- */
+  const SOAL=[
+    ['Berapa level maksimal di menu joki toko ini?',['2800','2000','3500']],
+    ['CDK singkatan dari?',['Cursed Dual Katana','Cyborg Dragon King','Cursed Dark Knight']],
+    ['TTK singkatan dari?',['True Triple Katana','Tiger Talon Kick','True Titan Knife']],
+    ['Sea 2 mulai di level berapa?',['700','300','1500']],
+    ['Sea 3 mulai di level berapa?',['1500','1000','2000']],
+    ['Instinct juga dikenal sebagai?',['Observation Haki','Armament Haki','Conqueror Haki']],
+    ['Godhuman termasuk jenis apa?',['Fighting Style','Sword','Fruit']],
+    ['Mata uang untuk beli barang biasa?',['Belly','Koin','Gold Bar']],
+    ['Yang BUKAN jenis mastery di toko ini?',['Perisai','Sword','Gun']]
+  ];
+  const kocok=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
+  function kuis(){
+    const soal=kocok(SOAL).slice(0,6); let n=0, skor=0;
+    (function tampil(){
+      ganti('kuis','KUIS '+(n+1)+'/'+soal.length);
+      const [tanya,opsi]=soal[n]; panel(tanya);
+      let dijawab=false;
+      const daftar=kocok(opsi).map(o=>tombol(o,b=>{
+        if(dijawab) return; dijawab=true;
+        if(o===opsi[0]) skor++; else b.className='salah';
+        daftar.find(x=>x.textContent===opsi[0]).className='benar';
+        waktu=setTimeout(()=>{
+          if(++n<soal.length) return tampil();
+          ganti('kuis','HASIL'); panel(skor+' dari '+soal.length+' benar. '+(skor===6?'SEMPURNA! Sepuh.':skor>=4?'Mantap, sudah jago.':'Masih perlu grinding.'));
+          tombol('Main lagi',kuis);
+        },900);
+      }));
+    })();
+  }
+  /* ---------- lari ---------- */
+  function lari(){
+    ganti('lari','LARI VINCE');
+    const c=document.createElement('canvas'); c.width=360; c.height=220; isi.appendChild(c);
+    const g=c.getContext('2d');
+    let y=0, v=0, skor=0, batu=[], jeda=1, mati=false, mulai=false, lalu=0, selesai=0;
+    const lompat=()=>{
+      if(mati){ if(Date.now()-selesai>600) lari(); return; }
+      mulai=true; if(y===0) v=520;
+    };
+    c.onpointerdown=e=>{ e.preventDefault(); lompat(); };
+    tombol('LOMPAT!',()=>{}).onpointerdown=lompat;
+    function gambar(t){
+      const dt=Math.min(.033,(t-lalu)/1000||0); lalu=t;
+      if(mulai&&!mati){
+        const laju=190+skor*4;
+        v-=1500*dt; y=Math.max(0,y+v*dt); if(y===0&&v<0) v=0;
+        jeda-=dt;
+        if(jeda<=0){ batu.push({x:380,w:18+Math.random()*14,h:22+Math.random()*24,lewat:false}); jeda=.9+Math.random()*.8; }
+        batu.forEach(b=>{
+          b.x-=laju*dt;
+          if(!b.lewat&&b.x+b.w<45){ b.lewat=true; skor++; }
+          if(b.x<68&&b.x+b.w>48&&y<b.h-4){ mati=true; selesai=Date.now(); if(skor>baca('vbs_lari')) simpan('vbs_lari',skor); }
+        });
+        batu=batu.filter(b=>b.x>-40);
+      }
+      g.clearRect(0,0,360,220);
+      g.fillStyle='#111'; g.fillRect(0,185,360,4);
+      const atas=185-y-52;
+      g.fillStyle='#e30613'; g.fillRect(48,atas+26,22,26);
+      g.fillStyle='#fff'; g.strokeStyle='#111'; g.lineWidth=3; g.beginPath(); g.arc(59,atas+16,15,0,7); g.fill(); g.stroke();
+      g.fillStyle='#111'; g.fillRect(43,atas,32,9); g.fillRect(62,atas+14,4,4);
+      batu.forEach(b=>{ g.beginPath(); g.moveTo(b.x,185); g.lineTo(b.x+b.w/2,185-b.h); g.lineTo(b.x+b.w,185); g.fill(); });
+      g.textAlign='right'; g.font='700 16px monospace'; g.fillText('Skor '+skor+'  Rekor '+baca('vbs_lari'),350,24);
+      g.textAlign='center';
+      if(!mulai) g.fillText('Ketuk untuk mulai',180,90);
+      if(mati){ g.fillStyle='#e30613'; g.font='900 34px sans-serif'; g.fillText('GUBRAK!',180,85); g.fillStyle='#111'; g.font='700 14px monospace'; g.fillText('Ketuk untuk ulang',180,112); }
+      if(layar==='lari'&&kotak.classList.contains('open')) putaran=requestAnimationFrame(gambar);
+    }
+    putaran=requestAnimationFrame(gambar);
+  }
+  /* ---------- petualangan ---------- */
+  const CERITA={
+    awal:['Malam hari. Pesanan masuk: joki CDK, harus selesai besok pagi. Apa langkah Vince?',[['Langsung gas sekarang','gas'],['Tidur dulu, subuh baru kerja','tidur']]],
+    gas:['Di tengah quest, muncul tawaran: "Pakai cheat aja, 5 menit beres."',[['Tolak. Kerjakan manual','jujur'],['Coba sedikit...','cheat']]],
+    tidur:['ZzZ... Vince bangun jam 9 pagi. Pembeli sudah mengirim 14 chat.',[['Jujur, minta tambahan waktu','maaf'],['Pura-pura sinyal jelek','bohong']]],
+    jujur:['Jam 3 pagi, tinggal satu boss. Mata Vince mulai berat.',[['Seduh kopi, lanjut','menang'],['Kabari pembeli, istirahat sebentar','bijak']]],
+    cheat:['BRAK! Akun pembeli kena sanksi. TAMAT: Jalan pintas, ujungnya buntu.',[]],
+    maaf:['Pembeli: "Santai, yang penting jujur." CDK selesai sore. TAMAT: Kepercayaan tetap utuh.',[]],
+    bohong:['Pembeli melihat Vince online. Review bintang satu pun datang. TAMAT: Ketahuan.',[]],
+    menang:['CDK selesai sebelum matahari terbit! Pembeli langsung order lagi. TAMAT: Legenda Grinding.',[]],
+    bijak:['Pembeli setuju. Vince bangun segar dan menuntaskannya dengan rapi. TAMAT: Jalan Bijak.',[]]
+  };
+  function cerita(k){
+    ganti('cerita','PETUALANGAN');
+    const [teks,pilihan]=CERITA[k]; panel(teks);
+    pilihan.forEach(p=>tombol(p[0],()=>cerita(p[1])));
+    if(!pilihan.length) tombol('Ulangi cerita',()=>cerita('awal'));
+  }
+  const buka=document.createElement('button');
+  buka.type='button'; buka.id='gameBtn'; buka.textContent='GAME VINCE';
+  el('ceritaBtn').after(buka);
+  buka.onclick=()=>{ menu(); kotak.classList.add('open'); document.body.style.overflow='hidden'; };
+  el('gKembali').onclick=()=>{
+    if(layar!=='menu') return menu();
+    cancelAnimationFrame(putaran); kotak.classList.remove('open'); document.body.style.overflow='';
+  };
+  // tutup arena boss: menu game masih terbuka, scroll tetap dikunci
+  document.querySelector('#arena .tutupArena').addEventListener('click',()=>{ if(kotak.classList.contains('open')) document.body.style.overflow='hidden'; });
+})();
+</script>
+<style>
+#cerita{background:radial-gradient(#11111140 1.3px,transparent 1.7px) 0 0/7px 7px,#f4f1e8}
+.km h2{display:none}
+.mg-sampul{clear:both;margin:0 0 20px;border:5px solid #111;box-shadow:8px 8px 0 var(--red);background:repeating-conic-gradient(from 0deg at 50% 60%,#111 0 1.2deg,#fff 1.2deg 6deg);padding:34px 10px;text-align:center}
+.mg-sampul b{display:inline-block;background:#111;color:#fff;font:400 18px var(--font-display);letter-spacing:.2em;padding:4px 14px}
+.mg-sampul h3{font:400 clamp(44px,15vw,76px)/.95 var(--font-display);color:#fff;-webkit-text-stroke:8px #111;paint-order:stroke fill;text-shadow:6px 6px 0 var(--red);transform:rotate(-5deg);margin:14px 0}
+.mg-sampul span{display:inline-block;background:#fff;border:3px solid #111;padding:6px 12px;font-weight:900}
+#panels .pn{position:relative;border-width:5px;margin-bottom:26px;box-shadow:8px 8px 0 #111}
+#panels .pn:nth-of-type(odd){transform:rotate(-1.2deg)}
+#panels .pn:nth-of-type(even){transform:rotate(1.2deg);box-shadow:-8px 8px 0 var(--red)}
+#panels .pn .nr{font-size:23px;clip-path:polygon(0 0,100% 0,100% 62%,94% 100%,0 100%);padding-bottom:12px;-webkit-text-stroke:0}
+#panels .pn svg{filter:contrast(1.15);border-block:3px solid #111}
+#panels .pn p{margin:12px;border:3px solid #111;box-shadow:4px 4px 0 #111;background:#fff;font-weight:700;font-style:italic;transform:skewX(-3deg)}
+.mg-bunyi{position:absolute;z-index:2;pointer-events:none;font:900 46px/1 sans-serif;color:#111;-webkit-text-stroke:8px #fff;paint-order:stroke fill;writing-mode:vertical-rl;right:6px;top:52px;transform:rotate(8deg)}
+.mg-bunyi.kiri{right:auto;left:6px;color:var(--red);transform:rotate(-9deg)}
+</style>
+<script>
+(function(){
+  const wadah=document.getElementById('panels');
+  if(!wadah) return;
+  wadah.insertAdjacentHTML('afterbegin','<div class="mg-sampul"><b>CHAPTER 1</b><h3>AWAL MULA<br>VINCE</h3><span>Dari joki biasa, jadi punya toko sendiri!</span></div>');
+  const panel=[...wadah.querySelectorAll('.pn')];
+  const bunyi=['シュッ!','ズーン…','ピコーン!','カタカタ','ドドン!!'];
+  panel.forEach((p,i)=>{
+    const s=document.createElement('span');
+    s.className='mg-bunyi'+(i%2?' kiri':''); s.setAttribute('aria-hidden','true'); s.textContent=bunyi[i%bunyi.length];
+    p.appendChild(s);
+  });
+  const akhir=wadah.lastElementChild;
+  if(akhir && !akhir.classList.contains('pn')) akhir.innerHTML='<div class="mg-sampul"><h3>BERSAMBUNG!!</h3></div>';
+  if(!window.IntersectionObserver || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // panel "menghantam" saat muncul
+  const io=new IntersectionObserver(list=>list.forEach(x=>{
+    if(!x.isIntersecting) return;
+    io.unobserve(x.target);
+    x.target.animate([{scale:'1.25',opacity:0},{scale:'.97',opacity:1,offset:.7},{scale:'1',opacity:1}],{duration:380,easing:'ease-out'});
+  }),{threshold:.2});
+  panel.forEach(p=>io.observe(p));
+})();
+</script>
 </body>
 </html>
