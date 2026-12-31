@@ -743,7 +743,7 @@ function renderConv(){
         <div class="msg ${m.from === "admin" ? "me" : "them"}">
           ${bubbleHTML(m)}
           <div class="mt">${fmtTime(m.ts)}${m.from === "admin" ? tickHTML(m, buyerReadAt, pending, i === lastOwn) : ""}</div>
-          <div class="aksi"><button type="button" data-aksi="salin" data-k="${esc(m.key)}">Salin</button><button type="button" data-aksi="balas" data-k="${esc(m.key)}">Balas</button><button type="button" data-aksi="hapus" data-k="${esc(m.key)}">Hapus</button></div>
+          <div class="aksi" ${m.dihapus ? "hidden" : ""}><button type="button" data-aksi="salin" data-k="${esc(m.key)}">Salin</button><button type="button" data-aksi="balas" data-k="${esc(m.key)}">Balas</button><button type="button" data-aksi="hapus" data-k="${esc(m.key)}">Hapus</button></div>
         </div>`).join("")
     : `<div class="msgs-empty">Belum ada pesan.</div>`;
   if (stick || !box.dataset.init){ box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
@@ -1196,10 +1196,15 @@ g("btnWipe").addEventListener("click", async () => {
   const target = msgs.filter(m => m.from === "buyer" && (m.rahasia || /pass|sandi|\bpw\b/i.test(m.text || "")));
   if (!target.length){ alert("Tidak ada pesan berisi password di chat ini."); return; }
   if (!confirm("Hapus " + target.length + " pesan berisi password? Tidak bisa dikembalikan.")) return;
-  try { for (const m of target) await remove(ref(db, "messages/" + uid + "/" + m.key)); logAct("chat", "Menghapus data login pembeli"); }
+  try { for (const m of target) await hapusPesan(uid, m); logAct("chat", "Menghapus data login pembeli"); }
   catch (err){ console.error(err); setStatus("Gagal menghapus."); }
 });
 /* ---------- salin, balas, hapus pesan ---------- */
+async function hapusPesan(uid, m){
+  const terakhir = msgs.length && msgs[msgs.length - 1].key === m.key;
+  await set(ref(db, "messages/" + uid + "/" + m.key), { from: m.from, ts: m.ts, text: "🚫 Pesan ini telah dihapus", dihapus: true });
+  if (terakhir) await update(ref(db, "chatMeta/" + uid), { last: "🚫 Pesan dihapus" });
+}
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-aksi]");
   if (!b) return;
@@ -1216,7 +1221,7 @@ document.addEventListener("click", async e => {
   } else if (b.dataset.aksi === "hapus"){
     if (!fbReady || !isAdmin || !active) return;
     if (!confirm("Hapus pesan ini?")) return;
-    try { await remove(ref(db, "messages/" + active.uid + "/" + m.key)); }
+    try { await hapusPesan(active.uid, m); }
     catch (err){ console.error(err); alert("Gagal menghapus pesan."); }
   }
 });
@@ -1909,6 +1914,7 @@ try {
 #balasBar div{flex:1;min-width:0;border-left:4px solid var(--red);padding-left:8px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #balasBar button{background:none;border:0;font-size:18px;color:var(--red);cursor:pointer}
 .msg .bubble{cursor:pointer}
+@media (pointer:coarse){.msg .bubble,.msg .bubble *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 </style>
 <style id="aksiBuka"></style>
 <script>
@@ -1927,13 +1933,38 @@ window.pasangBalas=(text,input,ruang)=>{
   window.balasan={text,ruang};
   input.focus();
 };
-document.addEventListener('click',e=>{
-  const bubble=e.target.closest('.msg .bubble');
-  if(!bubble || e.target.closest('button,a,img')) return;
-  const b=bubble.closest('.msg').querySelector('[data-k]'); if(!b) return;
-  pesanBuka=pesanBuka===b.dataset.k?'':b.dataset.k;
-  document.getElementById('aksiBuka').textContent=pesanBuka?'.msg:has([data-k="'+CSS.escape(pesanBuka)+'"]) .aksi{display:flex}':'';
+// tekan tahan pesan (atau klik kanan) untuk Salin / Balas / Hapus
+let tahan=0, awalX=0, awalY=0, baruDitahan=false;
+const bukaAksi=k=>{
+  pesanBuka=k;
+  document.getElementById('aksiBuka').textContent=k?'.msg:has([data-k="'+CSS.escape(k)+'"]) .aksi{display:flex}':'';
+};
+const kunciPesan=el=>{
+  const bubble=el.closest('.msg .bubble');
+  const b=bubble && bubble.closest('.msg').querySelector('[data-k]');
+  return b ? b.dataset.k : '';
+};
+const batalTahan=()=>clearTimeout(tahan);
+document.addEventListener('pointerdown',e=>{
+  baruDitahan=false; batalTahan();
+  const k=kunciPesan(e.target);
+  if(!k || e.button>0) return;
+  awalX=e.clientX; awalY=e.clientY;
+  tahan=setTimeout(()=>{ baruDitahan=true; bukaAksi(k); if(navigator.vibrate) navigator.vibrate(30); },450);
 });
+document.addEventListener('pointermove',e=>{ if(Math.hypot(e.clientX-awalX,e.clientY-awalY)>10) batalTahan(); });
+['pointerup','pointercancel','scroll'].forEach(n=>document.addEventListener(n,batalTahan,true));
+document.addEventListener('contextmenu',e=>{
+  const k=kunciPesan(e.target);
+  if(!k) return;
+  e.preventDefault(); batalTahan(); baruDitahan=true; bukaAksi(k);
+});
+document.addEventListener('click',e=>{
+  if(baruDitahan){ baruDitahan=false; e.preventDefault(); e.stopPropagation(); return; }  // jangan ikut membuka foto
+  const aksi=e.target.closest('[data-aksi]');
+  if(aksi){ if(aksi.dataset.aksi!=='salin') setTimeout(()=>bukaAksi(''),0); return; }
+  if(pesanBuka) bukaAksi('');
+},true);
 </script>
 </body>
 </html>
