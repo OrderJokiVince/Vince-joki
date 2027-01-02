@@ -1,0 +1,2097 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0e0906">
+<link rel="manifest" href="manifest-admin.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vince Admin">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Admin — Vince BloxStore</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23e30613'/><text x='50' y='68' font-size='60' text-anchor='middle' fill='white' font-family='Arial Black'>V</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --black:#050505; --panel:#0d0d0d; --line:#242424; --line-soft:#1a1a1a;
+  --red:#e30613; --red-deep:#8f0410; --white:#fff; --grey:#8f8f8f;
+  --font-display:'Anton','Arial Black',sans-serif;
+  --font-body:'Space Grotesk',-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono','Courier New',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--black);color:var(--white);font-family:var(--font-body);overscroll-behavior-y:none}
+::selection{background:var(--red);color:#fff}
+
+.top{
+  height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:0 18px;border-bottom:1px solid var(--line);
+}
+.brand{font-family:var(--font-display);font-size:22px;text-transform:uppercase;letter-spacing:.02em}
+.brand span{color:var(--red);margin-left:6px}
+.tbtn{background:none;border:1px solid var(--line);color:var(--grey);height:38px;padding:0 14px;font-family:var(--font-mono);font-size:12px;cursor:pointer}
+.tbtn:hover{border-color:var(--red);color:var(--white)}
+
+.status{padding:10px 18px;font-family:var(--font-mono);font-size:12px;color:var(--red);border-bottom:1px solid var(--line)}
+
+/* ---------- LOGIN ---------- */
+.login-wrap{display:flex;justify-content:center;padding:48px 18px}
+.login-card{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--red);padding:26px 20px}
+.login-card h2{font-family:var(--font-display);font-size:24px;text-transform:uppercase;margin-bottom:6px}
+.login-card p{font-size:12.5px;color:var(--grey);margin-bottom:18px;line-height:1.5}
+.fields{display:flex;flex-direction:column;gap:10px}
+.field{
+  width:100%;background:var(--black);border:1px solid var(--line);color:var(--white);
+  font-family:var(--font-mono);font-size:14px;padding:14px;outline:none;border-radius:0;
+}
+.field:focus{border-color:var(--red)}
+.field::placeholder{color:#555}
+.form-err{color:var(--red);font-family:var(--font-mono);font-size:12px;min-height:16px}
+.btn{
+  width:100%;min-height:54px;margin-top:14px;background:var(--red);color:#fff;border:1px solid var(--red);cursor:pointer;
+  font-family:var(--font-body);font-weight:700;font-size:14.5px;letter-spacing:.06em;text-transform:uppercase;
+}
+.btn:hover{background:var(--red-deep)}
+.btn:disabled{background:#1c1c1c;border-color:#1c1c1c;color:#666;cursor:not-allowed}
+
+/* ---------- INBOX ---------- */
+.inbox{display:grid;grid-template-columns:330px 1fr;height:calc(100vh - 64px - 49px);height:calc(100dvh - 64px - 49px)}
+.list{border-right:1px solid var(--line);overflow-y:auto;min-height:0}
+.list-empty,.msgs-empty{padding:50px 24px;text-align:center;color:#555;font-family:var(--font-mono);font-size:12.5px;line-height:1.7}
+.row{
+  display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line-soft);
+  color:var(--white);padding:15px 16px;cursor:pointer;font-family:var(--font-body);
+}
+.row:hover{background:#0a0a0a}
+.row.active{background:#14080b}
+.row.unread{box-shadow:inset 3px 0 0 var(--red);background:#12060a}
+.r-main{flex:1;min-width:0}
+.r-name{font-weight:700;font-size:14.5px}
+.r-last{font-size:12.5px;color:var(--grey);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-time{font-family:var(--font-mono);font-size:10.5px;color:#666;white-space:nowrap}
+.r-badge{background:var(--red);color:#fff;font-family:var(--font-mono);font-size:10px;font-weight:700;padding:3px 6px}
+
+.conv{display:flex;flex-direction:column;min-height:0;min-width:0}
+.conv-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);min-height:62px}
+.conv-name{flex:1;min-width:0;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv-sub{font-family:var(--font-mono);font-size:10.5px;color:var(--grey);font-weight:400;margin-top:2px}
+.msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.msg{display:flex;flex-direction:column;max-width:78%}
+.msg.me{align-self:flex-end;align-items:flex-end}
+.msg.them{align-self:flex-start;align-items:flex-start}
+.bubble{padding:10px 13px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.msg.me .bubble{background:var(--red);color:#fff}
+.msg.them .bubble{background:#fff;color:#000}
+.mt{font-family:var(--font-mono);font-size:10px;color:#666;margin-top:4px}
+.tick{margin-left:7px;letter-spacing:.02em}
+.tick.sent{color:#8f8f8f}
+.tick.wait{color:#666}
+.tick.read{color:var(--red);font-weight:700}
+.reply{display:flex;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.reply input{flex:1;min-width:0;background:var(--black);border:none;color:var(--white);font-family:var(--font-body);font-size:15px;padding:17px 16px;outline:none;border-radius:0}
+.reply input::placeholder{color:#555}
+.reply button{background:var(--red);border:none;color:#fff;font-family:var(--font-mono);font-weight:700;font-size:13px;letter-spacing:.08em;padding:0 22px;cursor:pointer}
+.reply button:disabled{background:#1c1c1c;color:#666}
+.reply .attach{background:var(--black);border-right:1px solid var(--line);color:var(--white);font-size:18px;letter-spacing:0;padding:0 16px}
+.reply .attach:disabled{opacity:.4}
+.bubble.has-img{padding:4px}
+.bubble .cap{padding:6px 8px 4px}
+.pic{display:block;max-width:100%;max-height:240px;cursor:zoom-in}
+.lightbox{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.94);display:none;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+.lightbox.open{display:flex}
+.lightbox{flex-direction:column;gap:12px}
+.lightbox img{max-width:100%;max-height:calc(100% - 70px);object-fit:contain}
+.lb-bar{display:flex;gap:10px;justify-content:center}
+.lb-bar button{min-height:46px;padding:0 22px;font-family:var(--font-mono);font-weight:700;font-size:13px;letter-spacing:.06em;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer;border-radius:0}
+.lb-bar #lbSave{background:var(--red);border-color:var(--red)}
+.lb-bar button:active{transform:scale(.96)}
+
+.quick{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;border-top:1px solid var(--line);scrollbar-width:none}
+.quick::-webkit-scrollbar{display:none}
+.q-chip{
+  flex:0 0 auto;max-width:78vw;background:var(--panel);border:1px solid var(--line);color:var(--white);
+  font-family:var(--font-body);font-size:13px;padding:10px 13px;cursor:pointer;border-radius:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .15s ease;
+}
+.q-chip::before{content:"⚡ ";color:var(--red)}
+.q-chip:hover{border-color:var(--red)}
+.q-chip:active{background:var(--red);border-color:var(--red)}
+.tools{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--line);scrollbar-width:none}
+.tools::-webkit-scrollbar{display:none}
+.t-btn{
+  flex:0 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--grey);
+  font-family:var(--font-mono);font-size:12px;padding:10px 13px;cursor:pointer;border-radius:0;white-space:nowrap;
+}
+.t-btn:hover{color:var(--white);border-color:var(--white)}
+.t-btn.on-flag{background:var(--red);border-color:var(--red);color:#fff}
+.t-btn.on-unpaid{border-color:var(--red);color:var(--red)}
+.t-btn.on-paid{background:#fff;border-color:#fff;color:#000;font-weight:700}
+.t-btn.danger:hover{border-color:var(--red);color:var(--red)}
+.filters{
+  display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--line);
+  scrollbar-width:none;position:sticky;top:0;background:var(--black);z-index:2;
+}
+.filters::-webkit-scrollbar{display:none}
+.f-chip{
+  flex:0 0 auto;background:transparent;border:1px solid var(--line);color:var(--grey);
+  font-family:var(--font-mono);font-size:11px;padding:8px 11px;cursor:pointer;border-radius:0;white-space:nowrap;
+}
+.f-chip.active{background:var(--red);border-color:var(--red);color:#fff}
+.tag{font-family:var(--font-mono);font-size:9.5px;font-weight:700;letter-spacing:.05em;padding:2px 6px;margin-left:6px;vertical-align:middle;white-space:nowrap}
+.tag.paid{background:#fff;color:#000}
+.tag.unpaid{border:1px solid var(--red);color:var(--red)}
+.flag{color:var(--red);margin-right:5px}
+.nick{font-weight:400;color:var(--grey);font-size:12px;margin-left:7px}
+.conv.none .conv-head,.conv.none .reply,.conv.none .quick,.conv.none .tools{display:none}
+.conv.none .msgs{justify-content:center}
+#back{display:none}
+
+/* ---------- TAB + TOKO ---------- */
+.tabs{display:flex;height:49px;border-bottom:1px solid var(--line)}
+.tab{flex:1;background:none;border:none;border-bottom:2px solid transparent;color:var(--grey);font-family:var(--font-mono);font-size:12.5px;letter-spacing:.08em;cursor:pointer}
+.tab:hover{color:var(--white)}
+.tab.on{color:var(--white);border-bottom-color:var(--red)}
+.shop{overflow-y:auto;height:calc(100vh - 64px - 49px);height:calc(100dvh - 64px - 49px);padding:16px 16px 70px}
+.shop-inner{max-width:640px;margin:0 auto}
+.shopmsg{font-family:var(--font-mono);font-size:12px;color:var(--white);min-height:18px;margin-bottom:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--red);padding:18px 16px;margin-bottom:16px}
+.card h3{font-family:var(--font-display);font-size:20px;text-transform:uppercase;margin-bottom:6px;letter-spacing:.02em}
+.card .hint{font-size:12.5px;color:var(--grey);line-height:1.55;margin-bottom:6px}
+.card .hint b{color:var(--white)}
+.lbl{display:block;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--grey);margin:14px 0 6px}
+.switch{display:flex;align-items:center;gap:10px;padding:12px 0 2px;cursor:pointer;font-size:14.5px}
+.switch input{width:22px;height:22px;accent-color:var(--red)}
+.preview{font-family:var(--font-mono);font-size:12px;color:var(--grey);margin-top:12px;min-height:16px}
+.row-btns{display:flex;gap:10px}
+.row-btns .btn{flex:1}
+select.field{background:var(--black);appearance:auto}
+.btn.alt{background:transparent;border-color:var(--line);color:var(--grey)}
+.btn.alt:hover{border-color:var(--white);color:var(--white);background:transparent}
+.x-row{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.tab{position:relative}
+.tab-dot{position:absolute;top:9px;margin-left:6px;width:9px;height:9px;border-radius:50%;background:var(--red)}
+.dm{display:flex;flex-direction:column;height:calc(100vh - 64px - 49px);height:calc(100dvh - 64px - 49px)}
+.dm-head{padding:14px 16px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
+.dm-head small{display:block;font-family:var(--font-mono);font-weight:400;font-size:10.5px;color:var(--grey);margin-top:3px}
+.fx{padding:14px 0;border-bottom:1px solid var(--line-soft)}
+.fx-top .x-name{font-size:15px}
+.fx-act{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.fx-act .stk{display:flex;align-items:center;gap:6px;margin-right:6px}
+.fx-act .stk .tbtn{width:44px;padding:0;font-size:18px}
+.stk-n{min-width:36px;text-align:center;font-family:var(--font-mono);font-weight:700;font-size:16px}
+.out-tag{color:var(--red);font-weight:700}
+.ntoast{position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:600;width:max-content;max-width:min(92vw,420px);background:#fff;color:#000;font-size:14px;line-height:1.4;padding:13px 16px;border-left:4px solid var(--red);box-shadow:0 8px 30px rgba(0,0,0,.6);cursor:pointer;word-break:break-word}
+.ntoast b{display:block;font-size:14.5px}
+.ntoast span{display:block;color:#444;font-size:12.5px;margin-top:2px}
+.x-main{flex:1;min-width:0}
+.x-name{font-weight:700;font-size:14px}
+.x-sub{font-size:12px;color:var(--grey);margin-top:3px;word-break:break-word}
+
+@media (max-width:799px){
+  .inbox{grid-template-columns:1fr}
+  .inbox .conv{display:none}
+  .inbox.has-chat .list{display:none}
+  .inbox.has-chat .conv{display:flex}
+  #back{display:inline-block}
+  .msg{max-width:86%}
+}
+
+/* ---------- Tema Golden Brown ---------- */
+:root{--black:#0e0906;--panel:#17100b;--line:#3a2a1b;--line-soft:#261b12;--white:#f6ead2;--grey:#a8957a;--gold:#c9973f}
+body{background:radial-gradient(90% 50% at 50% 0%,#2a190d,transparent 70%) fixed,var(--black)}
+.top{border-bottom:3px double var(--gold)}
+.brand span{color:var(--gold)}
+.tab.on{border-bottom-color:var(--gold)}
+.card{border-radius:14px;border-color:var(--line);background:linear-gradient(135deg,#1d130c,#120c08)}
+.login-card{border-top:2px solid var(--gold);text-align:center}
+.login-card::before{content:"V";display:block;width:74px;height:74px;margin:0 auto 14px;border-radius:50%;border:3px solid var(--gold);background:#0b0704;color:var(--red);font:42px/68px var(--font-display)}
+.field,.tbtn,.t-btn{border-radius:10px}
+.field:focus{border-color:var(--gold)}
+.btn{border-radius:12px}
+.q-chip,.f-chip{border-radius:999px}
+.row.active,.row.unread{background:#22100a}
+.msg.me .bubble{border-radius:14px 14px 3px 14px}
+.msg.them .bubble{border-radius:14px 14px 14px 3px;background:#f1e1bd;color:#2b1a0c}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" rel="stylesheet">
+<style>
+/* ---------- Tema Manga ---------- */
+:root{--black:#f4f1e8;--panel:#fff;--line:#111;--line-soft:#cfcabd;--white:#111;--grey:#4a4742;--gold:#111;--font-display:'Bangers','Anton',sans-serif}
+body{background:radial-gradient(#0002 1.2px,transparent 1.4px) 0 0/9px 9px fixed,#f4f1e8!important}
+.top{background:#fff;border-bottom:4px solid #111!important}
+.brand span{color:var(--red)!important}
+.tab.on{background:#fff;box-shadow:inset 0 -5px 0 var(--red)}
+.card{background:#fff!important;border:3px solid #111!important;border-radius:2px!important;box-shadow:6px 6px 0 #111}
+.btn,.tbtn{border:2px solid #111!important;border-radius:0!important;box-shadow:3px 3px 0 #111}
+.tbtn{background:#fff;color:#111!important}
+.btn{color:#fff!important}
+.btn.alt{background:#fff!important;color:#111!important}
+.field{background:#fff!important;color:#111;border:2px solid #111!important;border-radius:0!important}
+.field::placeholder,input::placeholder{color:#6b675f!important}
+.row,#teamList button.member,#teamList div.member{background:#fff!important;color:#111}
+#teamList button.member,#teamList div.member{border:3px solid #111!important;border-radius:2px!important;box-shadow:5px 5px 0 #111}
+.row.unread,.row.active,#teamList button.member.unread{background:#ffe9e9!important}
+.reply input,.chat-form input{background:#fff!important;color:#111!important}
+.msg.them .bubble{background:#fff!important;color:#111!important;border:2px solid #111;border-radius:2px}
+.msg.me .bubble{color:#fff;border-radius:2px;box-shadow:3px 3px 0 #111}
+.mt,.msgs-empty,.list-empty,.act-time{color:#6b675f!important}
+.login-card::before{background:#111!important;border-color:#111!important}
+</style>
+<style>.aksi{display:flex;gap:10px;margin-top:3px}.aksi button{background:none;border:0;padding:4px 2px;font:700 11px var(--font-mono);color:var(--grey);text-decoration:underline;cursor:pointer}</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand">Vince BloxStore<span>ADMIN</span></div>
+  <div style="display:flex;gap:8px">
+    <button class="tbtn" id="notifBtn" hidden>🔔 Aktif</button>
+    <button class="tbtn" id="logout" hidden>Keluar</button>
+  </div>
+  <div class="ntoast" id="ntoast" hidden></div>
+</div>
+<div class="status" id="status" hidden></div>
+
+<nav class="tabs" id="tabs" hidden>
+  <button type="button" class="tab on" data-tab="chat">💬 CHAT</button>
+  <button type="button" class="tab" data-tab="shop">🛠 TOKO</button>
+  <button type="button" class="tab" data-tab="fruits">🍎 FRUITS</button>
+  <button type="button" class="tab" data-tab="bill">🧾 BILL</button>
+  <button type="button" class="tab" data-tab="dm">👑 OWNER<span class="tab-dot" id="dmDot" hidden></span></button>
+</nav>
+
+<!-- LOGIN -->
+<section class="login-wrap" id="loginView">
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <h2>Login Admin</h2>
+    <p>Khusus pemilik toko. Pembeli tidak perlu login untuk chat.</p>
+    <div class="fields">
+      <input class="field" id="user" type="text" placeholder="Username" autocomplete="username" autocapitalize="off" spellcheck="false">
+      <input class="field" id="pass" type="password" placeholder="Password" autocomplete="current-password">
+      <div class="form-err" id="err"></div>
+    </div>
+    <button class="btn" id="submit" type="submit">Masuk</button>
+  </form>
+</section>
+
+<!-- INBOX -->
+<section class="inbox" id="inbox" hidden>
+  <aside class="list" id="list">
+    <div class="filters" id="filters"></div>
+    <div id="rows"></div>
+  </aside>
+  <div class="conv none" id="conv">
+    <div class="conv-head">
+      <button class="tbtn" id="back" aria-label="Kembali">←</button>
+      <div class="conv-name" id="convName"></div>
+    </div>
+    <div class="tools" id="tools"></div>
+    <div id="buyerInfo" hidden style="padding:8px 16px;border-bottom:1px solid var(--line);font:12px var(--font-mono);word-break:break-all"></div>
+      <div id="doneForm" hidden style="padding:10px 14px;border-bottom:1px solid var(--line)">
+        <input class="field" id="dTiket" maxlength="8" placeholder="Tiket (VBS-XXXX)">
+        <input class="field" id="dUser" maxlength="30" placeholder="User">
+        <input class="field" id="dJoki" maxlength="160" placeholder="Joki">
+        <input class="field" id="dHarga" maxlength="20" placeholder="Harga (angka, mis: 85.000)">
+        <input class="field" id="dLama" maxlength="30" placeholder="Pengerjaan (mis: 2 jam)">
+        <button type="button" class="btn" id="dSend">Kirim Done</button>
+        <button type="button" class="tbtn" id="dBatal">Batal</button>
+      </div>
+      <div class="msgs" id="msgs"><div class="msgs-empty">Pilih percakapan di daftar sebelah kiri.</div></div>
+    <div style="padding:8px 14px 0"><button type="button" class="tbtn" id="askReview">⭐ Minta Review</button> <button type="button" class="tbtn" id="btnDone">✅ Done</button> <button type="button" class="tbtn" id="btnPay">💳 Pembayaran</button> <button type="button" class="tbtn" id="btnPrice">💰 Harga</button> <button type="button" class="tbtn" id="btnFormat">📋 Format Joki</button> <button type="button" class="tbtn" id="btnWipe">🗑️ Hapus Password</button> <button type="button" class="tbtn" id="btnQueue">⏳ Masuk Antrian</button> <button type="button" class="tbtn" id="btnHist">🧾 Bayar selesai → Riwayat</button></div>
+      <div class="quick" id="quick"></div>
+    <form class="reply" id="replyForm" autocomplete="off">
+      <button type="button" class="attach" id="replyAttach" aria-label="Kirim foto">📷</button>
+      <input type="file" id="replyFile" accept="image/*" hidden>
+      <input id="replyInput" type="text" maxlength="500" placeholder="Balas pembeli…">
+      <button type="submit" id="replyBtn">KIRIM</button>
+    </form>
+  </div>
+</section>
+
+<!-- TOKO: diskon, pengumuman, menu tambahan -->
+<section class="shop" id="shopView" hidden>
+  <div class="shop-inner">
+    <div class="shopmsg" id="shopMsg"></div>
+
+    <div class="card">
+      <h3>Status Toko</h3>
+      <p class="hint" id="closeInfo"></p>
+      <select class="field" id="tokoStatus">
+        <option value="buka">🟢 Buka</option>
+        <option value="istirahat">😴 Admin istirahat (chat bisa, dibalas nanti)</option>
+        <option value="sementara">⏸️ Tutup sementara (chat mati)</option>
+        <option value="tutup">🔒 Tutup</option>
+      </select>
+      <button class="btn" id="closeBtn" type="button">Simpan Status Toko</button>
+    </div>
+
+    <div class="card">
+      <h3>Review Pembeli</h3>
+      <p class="hint">Hapus hanya untuk spam atau kata kasar.</p>
+      <div id="revAdmList"></div>
+    </div>
+
+    <div class="card">
+      <h3>Pengumuman</h3>
+      <p class="hint">Tampil di tombol <b>Pengumuman</b> untuk semua pembeli. Balasan mereka masuk ke chat biasa.</p>
+      <input class="field" id="annText" type="text" maxlength="400" placeholder="Tulis pengumuman…">
+      <button class="btn" id="annSend" type="button">Kirim Pengumuman</button>
+      <div id="annAdmList"></div>
+    </div>
+
+    <div class="card">
+      <h3>Kode Promo</h3>
+      <p class="hint">Huruf dan angka, 3–16 karakter. Potongan 1–50% dari harga joki.</p>
+      <input class="field" id="pKode" maxlength="16" placeholder="Kode (mis: VINCE10)" autocapitalize="characters" spellcheck="false">
+      <input class="field" id="pPersen" type="number" min="1" max="50" placeholder="Potongan (%)">
+      <input class="field" id="pMin" type="number" min="0" step="1000" placeholder="Minimal belanja Rp (boleh kosong)">
+      <label class="lbl" for="pEnds">Berakhir pada (boleh kosong)</label>
+      <input class="field" id="pEnds" type="datetime-local">
+      <button class="btn" id="pSave" type="button">Simpan Kode</button>
+      <div id="pList"></div>
+    </div>
+
+    <div class="card">
+      <h3>Diskon</h3>
+      <p class="hint">Diskon berlaku untuk <b>semua menu</b>. Harga di toko otomatis terpotong, ada banner pengumuman di halaman utama, dan bill pembeli ikut memakai harga diskon.</p>
+      <label class="switch"><input type="checkbox" id="discActive"><span>Diskon aktif</span></label>
+      <label class="lbl" for="discPercent">Diskon (%)</label>
+      <input class="field" id="discPercent" type="number" inputmode="numeric" min="0" max="90" placeholder="mis: 20">
+      <label class="lbl" for="discText">Pengumuman (opsional)</label>
+      <input class="field" id="discText" type="text" maxlength="120" placeholder="mis: Diskon akhir tahun, sampai 31 Des!">
+      <label class="lbl" for="discEnds">Berakhir pada (kosongkan kalau tanpa batas)</label>
+      <input class="field" id="discEnds" type="datetime-local">
+      <div class="preview" id="discPreview"></div>
+      <button class="btn" id="discSave" type="button">Simpan Diskon</button>
+    </div>
+
+    <div class="card">
+      <h3>Kategori Event</h3>
+      <p class="hint">Buat kategori baru untuk event atau promo tertentu, misalnya <b>🎄 Event Natal</b>. Kategori bawaan dari index.html tetap ada dan tidak bisa dihapus. Kategori buatanmu bisa dihapus kapan saja, dan <b>menu di dalamnya ikut terhapus</b>. Kategori yang masih kosong tidak tampil di toko.</p>
+      <form id="catForm" autocomplete="off">
+        <label class="lbl" for="cName">Nama kategori</label>
+        <input class="field" id="cName" type="text" maxlength="30" placeholder="mis: 🎄 Event Natal">
+        <label class="switch"><input type="checkbox" id="cTop" checked><span>Tampilkan di paling atas</span></label>
+        <button class="btn" type="submit">Buat Kategori</button>
+      </form>
+      <div id="catItems" style="margin-top:14px"></div>
+    </div>
+
+    <div class="card">
+      <h3>Tambah Menu</h3>
+      <p class="hint">Menu baru langsung muncul di toko. Pilih kategorinya dari daftar. Butuh kategori baru (misalnya untuk event)? Buat dulu di kartu <b>Kategori Event</b> di atas.</p>
+      <form id="menuForm" autocomplete="off">
+        <label class="lbl" for="mCat">Kategori</label>
+        <select class="field" id="mCat"></select>
+        <label class="lbl" for="mName">Nama menu</label>
+        <input class="field" id="mName" type="text" maxlength="60" placeholder="mis: Soul Guitar">
+        <label class="lbl" for="mDesc">Deskripsi (opsional)</label>
+        <input class="field" id="mDesc" type="text" maxlength="120" placeholder="mis: Unlock Soul Guitar">
+        <label class="lbl" for="mPrice">Harga (Rp)</label>
+        <input class="field" id="mPrice" type="number" inputmode="numeric" min="0" placeholder="mis: 25000">
+        <div class="row-btns">
+          <button class="btn" id="mSubmit" type="submit">Tambah Menu</button>
+          <button class="btn alt" id="mCancel" type="button" hidden>Batal</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>Menu Tambahan</h3>
+      <p class="hint">Daftar menu yang kamu tambahkan dari sini. Menu bawaan di <b>index.html</b> tidak muncul di daftar ini.</p>
+      <div id="extraList"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Perkiraan Waktu</h3>
+    <p class="hint">Tulis <b>nama joki</b> persis seperti di toko, atau <b>nama kategori</b> (mis: Level, Raid Normal, Race V4).</p>
+    <input class="field" id="eNama" maxlength="60" placeholder="Nama joki atau kategori">
+    <input class="field" id="eWaktu" maxlength="30" placeholder="Perkiraan (mis: 1–2 jam)">
+    <button type="button" class="btn" id="eSave">Simpan Perkiraan</button>
+    <div id="eList"></div>
+  </div>
+  <div class="card">
+    <h3>Status Pesanan</h3>
+    <p class="hint">Isi tiket dari bill pembeli, pilih status, lalu simpan.</p>
+    <input class="field" id="oTiket" maxlength="8" placeholder="Tiket (VBS-XXXX)" autocapitalize="characters" spellcheck="false">
+    <select class="field" id="oStatus"><option value="belum">⏳ Belum pembayaran</option><option value="dibayar">💳 Sudah dibayar</option><option value="proses">⚔️ Proses</option><option value="istirahat">😴 Worker istirahat</option><option value="selesai">✅ Selesai</option></select>
+    <button type="button" class="btn" id="oSave">Simpan Status</button>
+    <div id="oInfo" style="font:12px var(--font-mono);padding-top:8px"></div>
+  </div>
+  <div class="card"><h3>Daftar Pesanan</h3><div id="oList"></div></div>
+</section>
+
+<!-- FRUITS: stok fruit, terpisah dari menu joki -->
+<section class="shop" id="fruitsView" hidden>
+  <div class="shop-inner">
+    <div class="shopmsg" id="fruitMsg"></div>
+
+    <div class="card">
+      <h3>Tambah Fruit</h3>
+      <p class="hint">Daftar fruit <b>terpisah</b> dari menu joki dan muncul di tab <b>🍎 Fruits</b> di toko. Stok <b>0</b> otomatis tampil "Fruit belum di-restock" dan tidak bisa dipesan. Stok <b>tidak berkurang otomatis</b>: kurangi manual dengan tombol − setelah pesanan dikonfirmasi.</p>
+      <form id="fruitForm" autocomplete="off">
+        <label class="lbl" for="fName">Nama fruit</label>
+        <input class="field" id="fName" type="text" maxlength="40" placeholder="mis: Portal">
+        <label class="lbl" for="fPrice">Harga (Rp)</label>
+        <input class="field" id="fPrice" type="number" inputmode="numeric" min="0" placeholder="mis: 45000">
+        <label class="lbl" for="fStock">Stok</label>
+        <input class="field" id="fStock" type="number" inputmode="numeric" min="0" max="9999" placeholder="mis: 2">
+        <label class="lbl" for="fDesc">Keterangan (opsional)</label>
+        <input class="field" id="fDesc" type="text" maxlength="120" placeholder="mis: Fruit permanen, siap kirim">
+        <div class="row-btns">
+          <button class="btn" id="fSubmit" type="submit">Tambah Fruit</button>
+          <button class="btn alt" id="fCancel" type="button" hidden>Batal</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>Daftar Fruit</h3>
+      <div id="fruitList"></div>
+    </div>
+  </div>
+</section>
+
+<section class="shop" id="billView" hidden>
+  <div class="shop-inner">
+    <input class="field" id="billCari" placeholder="Cari tiket, nama, atau joki">
+    <div id="billList"></div>
+  </div>
+</section>
+
+<!-- CHAT DENGAN OWNER -->
+<section class="dm" id="dmView" hidden>
+  <div class="dm-head">Chat dengan Owner<small>Hanya kamu dan owner yang melihat percakapan ini.</small></div>
+  <div class="msgs" id="dmMsgs"></div>
+  <form class="reply" id="dmForm" autocomplete="off">
+    <input id="dmInput" type="text" maxlength="500" placeholder="Tulis pesan ke owner…">
+    <button type="submit" id="dmBtn">KIRIM</button>
+  </form>
+</section>
+
+<div class="lightbox" id="lightbox">
+  <img id="lightImg" alt="">
+  <div class="lb-bar">
+    <button type="button" id="lbSave">⬇ Simpan</button>
+    <button type="button" id="lbClose">✕ Tutup</button>
+  </div>
+</div>
+
+<script type="module">
+const firebaseConfig = {
+  apiKey: "AIzaSyD_zGB5DTVXnR93aKr4mVaIQEQNakufDmE",
+  authDomain: "joki-vince.firebaseapp.com",
+  databaseURL: "https://joki-vince-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "joki-vince",
+  storageBucket: "joki-vince.firebasestorage.app",
+  messagingSenderId: "624359199782",
+  appId: "1:624359199782:web:dd547f8bbf21a553d002e7",
+  measurementId: "G-83QCY1JJEE"
+};
+
+const OWNER_USERNAME = "ownervince";               // khusus owner.html, tidak bisa login di sini
+const ADMIN_USERNAME = "adminvince";               // tidak peduli huruf besar/kecil
+const ADMIN_EMAIL    = "vincebloxstore@gmail.com"; // akun ini dibuat di Firebase Console
+
+/* ============================================================
+   ★ BALASAN CEPAT — edit / tambah / hapus di sini ★
+   label : tulisan di tombol (singkat)
+   text  : isi pesan yang dikirim ke pembeli
+   ============================================================ */
+const QUICK_REPLIES = [
+  { label: "Mohon tunggu",   text: "Mohon tunggu sebentar ya kak 🙏" },
+  { label: "Pembayaran selesai, proses di WA", send: true, text: "Pembayaran selesai ✅ Proses di WA, ketuk nomor ini: 087720390556" },
+  { label: "Halo",           text: "Halo kak, ada yang bisa dibantu?" },
+  { label: "Kirim bill",     text: "Silakan kirim bill pesanannya dulu ya kak" },
+  { label: "Terima kasih",   text: "Terima kasih kak, ditunggu orderan selanjutnya 🙏" },
+];
+
+// Fungsi Firebase diisi lewat import dinamis di akhir script
+let initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut;
+let getDatabase, ref, push, set, update, remove, get, onValue, onDisconnect, query, limitToLast, serverTimestamp, runTransaction;
+let fbReady = false, fbError = null, app, auth, db;
+
+const g = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmtTime(ts){
+  if (!ts) return "";
+  const d = new Date(ts);
+  const t = d.toLocaleTimeString("id-ID", {hour:"2-digit", minute:"2-digit"});
+  return d.toDateString() === new Date().toDateString()
+    ? t : d.toLocaleDateString("id-ID", {day:"2-digit", month:"short"}) + " " + t;
+}
+function setStatus(msg){
+  const s = g("status");
+  s.textContent = msg || "";
+  s.hidden = !msg;
+}
+
+let isAdmin = false, chats = [], active = null, msgs = [];
+let labels = {}, filter = "all", labelErr = "";
+let authSeq = 0, unsubSelf = null;
+let buyerReadAt = 0, lastMarkedA = 0, unsubRead = null;
+const pending = new Set();   // kunci pesan yang sedang dikirim
+let unsubList = null, unsubMsgs = null, unsubLabels = null, unsubStore = null;
+
+function stopMsgs(){
+  if (unsubMsgs){ unsubMsgs(); unsubMsgs = null; }
+  if (unsubRead){ unsubRead(); unsubRead = null; }
+  buyerReadAt = 0; lastMarkedA = 0;
+}
+function stopAll(){
+  stopMsgs();
+  if (unsubLog){ unsubLog(); unsubLog = null; }
+  if (unsubBills){ unsubBills(); unsubBills = null; }
+  if (unsubList){ unsubList(); unsubList = null; }
+  if (unsubLabels){ unsubLabels(); unsubLabels = null; }
+  if (unsubStore){ unsubStore(); unsubStore = null; }
+  if (unsubSelf){ unsubSelf(); unsubSelf = null; }
+}
+
+/* ---------- foto: dikecilkan di browser lalu disimpan di database ---------- */
+function loadImage(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload  = () => { URL.revokeObjectURL(url); res(im); };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Foto tidak bisa dibaca")); };
+    im.src = url;
+  });
+}
+async function compressImage(file){
+  if (!file.type || !file.type.startsWith("image/")) throw new Error("Bukan file gambar");
+  const im = await loadImage(file);
+  let side = 900, q = 0.7;
+  for (let i = 0; i < 6; i++){
+    const sc = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight));
+    const w = Math.max(1, Math.round(im.naturalWidth * sc)), h = Math.max(1, Math.round(im.naturalHeight * sc));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(im, 0, 0, w, h);
+    const out = c.toDataURL("image/jpeg", q);
+    if (out.length <= 230000) return out;
+    side = Math.round(side * 0.8); q = Math.max(0.45, q - 0.08);
+  }
+  throw new Error("Foto terlalu besar");
+}
+function bubbleHTML(m){
+  const isImg = typeof m.img === "string" && m.img.startsWith("data:image/");
+  const inner = (isImg ? `<img class="pic" src="${esc(m.img)}" alt="foto">` : "")
+              + (m.text ? `<div class="${isImg ? "cap" : ""}">${esc(m.text)}</div>` : "");
+  return `<div class="bubble ${isImg ? "has-img" : ""}">${m.replyTo ? `<div class="kutip">${esc(String(m.replyTo))}</div>` : ""}${inner}</div>`;
+}
+function tickHTML(m, otherReadAt, pending, word){
+  if (pending.has(m.key)) return `<span class="tick wait">🕓${word ? " Mengirim…" : ""}</span>`;
+  if (typeof m.ts === "number" && m.ts <= otherReadAt) return `<span class="tick read">✓✓${word ? " Dibaca" : ""}</span>`;
+  return `<span class="tick sent">✓${word ? " Terkirim" : ""}</span>`;
+}
+let lbFile = null;   // foto yang sedang dibuka, disiapkan di awal supaya tombol Simpan langsung jalan
+function closeLightbox(){
+  g("lightbox").classList.remove("open");
+  g("lightImg").removeAttribute("src");
+  lbFile = null;
+}
+async function savePhoto(){
+  if (!lbFile) return;
+  try {
+    const file = await lbFile;
+    // HP / tablet: lembar bagikan → "Simpan Gambar" (masuk ke Foto)
+    if (navigator.maxTouchPoints > 1 && navigator.canShare && navigator.canShare({ files: [file] })){
+      try { await navigator.share({ files: [file] }); return; }
+      catch (e){ if (e && e.name === "AbortError") return; }   // dibatalkan = selesai
+    }
+    // Komputer: unduh langsung
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    if (typeof say === "function") say("✓ Foto disimpan");
+  } catch (err){
+    console.error(err);
+    if (typeof say === "function") say("Foto gagal disimpan");
+    else setStatus("Foto gagal disimpan.");
+  }
+}
+document.addEventListener("click", e => {
+  const p = e.target.closest(".pic");
+  if (p){
+    g("lightImg").src = p.src;
+    g("lightbox").classList.add("open");
+    lbFile = fetch(p.src).then(r => r.blob())
+      .then(b => new File([b], "vince-bloxstore-" + Date.now() + ".jpg", { type: b.type || "image/jpeg" }));
+    lbFile.catch(() => {});
+    return;
+  }
+  if (e.target.closest("#lbSave")){ savePhoto(); return; }
+  if (e.target.closest("#lightbox")) closeLightbox();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
+
+/* ---------- tampilan ---------- */
+let tab = "chat";
+function applyTab(){
+  if (!isAdmin) tab = "chat";
+  g("tabs").hidden = !isAdmin;
+  g("inbox").hidden = !(isAdmin && tab === "chat");
+  g("shopView").hidden = !(isAdmin && tab === "shop");
+  g("fruitsView").hidden = !(isAdmin && tab === "fruits");
+  if (isAdmin && tab === "shop") renderOrdAdm();
+  g("dmView").hidden = !(isAdmin && tab === "dm");
+  g("billView").hidden = !(isAdmin && tab === "bill");
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+}
+g("tabs").addEventListener("click", e => {
+  const b = e.target.closest(".tab");
+  if (!b) return;
+  tab = b.dataset.tab;
+  applyTab();
+  if (tab === "dm"){ markDmRead(); renderDm(); }
+  else g("dmDot").hidden = !dmUnread;
+});
+function showApp(on){
+  g("loginView").hidden = on;
+  g("logout").hidden = !on;
+  g("notifBtn").hidden = !on;
+  applyTab();
+}
+/* ---------- nama pembeli (nama panggilan yang mereka isi) ---------- */
+function custName(c){ return c.name || "Pembeli"; }
+function nameOf(uid, fallback){
+  const c = chats.find(x => x.uid === uid);
+  return c ? custName(c) : fallback;
+}
+
+const FILTERS = [
+  ["all","Semua"], ["unread","Belum dibaca"], ["flag","⚑ Ditandai"], ["unpaid","Belum bayar"], ["paid","Sudah bayar"]
+];
+function passes(c){
+  const L = labels[c.uid] || {};
+  switch (filter){
+    case "unread": return !!c.unread;
+    case "flag":   return !!L.flag;
+    case "unpaid": return L.pay === "unpaid";
+    case "paid":   return L.pay === "paid";
+    default:       return true;
+  }
+}
+function showBuyerInfo(){
+  const box = g("buyerInfo");
+  const c = active && chats.find(x => x.uid === active.uid);
+  box.hidden = !c || !(c.usn || c.wa);
+  if (box.hidden) return;
+  box.textContent = "👤 " + (c.usn || "-") + "  ·  📱 ";
+  const num = String(c.wa || "").replace(/\D/g, "").replace(/^0/, "62");
+  const a = document.createElement("a");
+  a.href = "https://wa.me/" + num; a.target = "_blank"; a.rel = "noopener";
+  a.style.color = "inherit"; a.textContent = c.wa || "-";
+  box.appendChild(a);
+}
+function renderList(){
+  showBuyerInfo();
+  g("filters").innerHTML = FILTERS.map(([k, t]) =>
+    `<button type="button" class="f-chip ${filter === k ? "active" : ""}" data-f="${k}">${t}</button>`).join("");
+  const box = g("rows");
+  if (!chats.length){
+    box.innerHTML = `<div class="list-empty">Belum ada pesan masuk.</div>`;
+    return;
+  }
+  const shown = chats.filter(passes);
+  if (!shown.length){
+    box.innerHTML = `<div class="list-empty">Tidak ada chat di filter ini.</div>`;
+    return;
+  }
+  box.innerHTML = shown.map(c => {
+    const L = labels[c.uid] || {};
+    return `
+    <button class="row ${c.unread ? "unread" : ""} ${active && active.uid === c.uid ? "active" : ""}"
+            data-uid="${esc(c.uid)}" data-name="${esc(custName(c))}">
+      <div class="r-main">
+        <div class="r-name">${L.flag ? `<span class="flag">⚑</span>` : ""}${esc(custName(c))}${
+          L.pay === "paid" ? `<span class="tag paid">SUDAH BAYAR</span>` :
+          L.pay === "unpaid" ? `<span class="tag unpaid">BELUM BAYAR</span>` : ""}</div>
+        <div class="r-last">${esc(c.last || "")}</div>
+      </div>
+      ${c.unread ? `<span class="r-badge">BARU</span>` : ""}
+      <span class="r-time">${fmtTime(c.ts)}</span>
+    </button>`;
+  }).join("");
+}
+function renderTools(){
+  if (!active) return;
+  const L = labels[active.uid] || {};
+  g("tools").innerHTML = `
+    <button type="button" class="t-btn ${L.flag ? "on-flag" : ""}" data-act="flag">⚑ ${L.flag ? "Ditandai" : "Tandai"}</button>
+    <button type="button" class="t-btn ${L.pay === "unpaid" ? "on-unpaid" : ""}" data-act="unpaid">⏳ Belum bayar</button>
+    <button type="button" class="t-btn ${L.pay === "paid" ? "on-paid" : ""}" data-act="paid">✓ Pembayaran selesai</button>
+    <button type="button" class="t-btn danger" data-act="del">🗑 Hapus chat</button>`;
+}
+function renderConv(){
+  g("inbox").classList.toggle("has-chat", !!active);
+  g("conv").classList.toggle("none", !active);
+  const box = g("msgs");
+  if (!active){
+    box.innerHTML = `<div class="msgs-empty">Pilih percakapan di daftar sebelah kiri.</div>`;
+    return;
+  }
+  g("convName").textContent = nameOf(active.uid, active.name);
+  renderTools();
+  const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  const lastOwn = msgs.map(m => m.from).lastIndexOf("admin");
+  box.innerHTML = msgs.length
+    ? msgs.map((m, i) => `
+        <div class="msg ${m.from === "admin" ? "me" : "them"}">
+          ${bubbleHTML(m)}
+          <div class="mt">${fmtTime(m.ts)}${m.from === "admin" ? tickHTML(m, buyerReadAt, pending, i === lastOwn) : ""}</div>
+          <div class="aksi" ${m.dihapus ? "hidden" : ""}><button type="button" data-aksi="salin" data-k="${esc(m.key)}">Salin</button><button type="button" data-aksi="balas" data-k="${esc(m.key)}">Balas</button><button type="button" data-aksi="hapus" data-k="${esc(m.key)}">Hapus</button></div>
+        </div>`).join("")
+    : `<div class="msgs-empty">Belum ada pesan.</div>`;
+  if (stick || !box.dataset.init){ box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
+}
+function updateTitle(){
+  const n = chats.filter(c => c.unread).length;
+  document.title = (n ? "(" + n + ") " : "") + "Admin — Vince BloxStore";
+}
+
+/* ---------- inbox ---------- */
+/* ---------- NOTIFIKASI pesan baru ---------- */
+let notifOn = true, notifSeen = {}, notifReady = false, audioCtx = null, ntTimer;
+try { notifOn = localStorage.getItem("adm_notif") !== "off"; } catch (e) {}
+function unlockAudio(){
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) {}
+}
+document.addEventListener("click", unlockAudio);
+document.addEventListener("keydown", unlockAudio);
+function beep(){
+  if (!audioCtx) return;
+  try {
+    const t = audioCtx.currentTime;
+    [[880, 0], [1175, 0.17]].forEach(([f, d]) => {
+      const o = audioCtx.createOscillator(), gn = audioCtx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      gn.gain.setValueAtTime(0.0001, t + d);
+      gn.gain.exponentialRampToValueAtTime(0.25, t + d + 0.02);
+      gn.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.26);
+      o.connect(gn); gn.connect(audioCtx.destination);
+      o.start(t + d); o.stop(t + d + 0.3);
+    });
+  } catch (e) {}
+}
+function renderNotifBtn(){
+  g("notifBtn").textContent = notifOn ? "🔔 Aktif" : "🔕 Mati";
+}
+renderNotifBtn();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});   // agar bisa dipasang sebagai aplikasi
+g("notifBtn").addEventListener("click", async () => {
+  unlockAudio();
+  const perm = ("Notification" in window) ? Notification.permission : "unsupported";
+  if (perm === "default"){
+    try { await Notification.requestPermission(); } catch (e) {}
+    notifOn = true;
+  } else {
+    notifOn = !notifOn;
+  }
+  try { localStorage.setItem("adm_notif", notifOn ? "on" : "off"); } catch (e) {}
+  renderNotifBtn();
+  if (notifOn){ beep(); ensureSW(); }
+});
+function ensureSW(){
+  if ("serviceWorker" in navigator && "Notification" in window && Notification.permission === "granted"){
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+}
+if ("serviceWorker" in navigator){
+  navigator.serviceWorker.addEventListener("message", ev => {
+    if (ev.data && ev.data.uid) openChatByUid(ev.data.uid);
+  });
+}
+function openChatByUid(uid){
+  window.focus();
+  tab = "chat"; applyTab();
+  const c = chats.find(x => x.uid === uid);
+  openConv(uid, c ? custName(c) : "Pembeli");
+}
+function showNToast(title, body, onClick){
+  const t = g("ntoast");
+  t.innerHTML = "<b>" + esc(title) + "</b>" + (body ? "<span>" + esc(body) + "</span>" : "");
+  t.onclick = () => { t.hidden = true; if (onClick) onClick(); };
+  t.hidden = false;
+  clearTimeout(ntTimer);
+  ntTimer = setTimeout(() => { t.hidden = true; }, 7000);
+}
+async function notify(title, body, tag, uid, onClick){
+  if (!notifOn) return;
+  beep();
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+  if (!document.hidden) showNToast(title, body, onClick);
+  // notifikasi sistem (saat tab tidak sedang dilihat)
+  if (document.hidden && "Notification" in window && Notification.permission === "granted"){
+    const opts = { body, tag, data: { uid }, vibrate: [200, 100, 200] };
+    try {
+      const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
+      if (reg) reg.showNotification(title, opts);
+      else {
+        const n = new Notification(title, opts);
+        n.onclick = () => { window.focus(); if (onClick) onClick(); n.close(); };
+      }
+    } catch (e) {}
+  }
+}
+function checkNewChats(arr){
+  if (notifReady){
+    arr.forEach(c => {
+      const viewing = active && active.uid === c.uid && tab === "chat" && !document.hidden;
+      if (c.unread && (c.ts || 0) > (notifSeen[c.uid] || 0) && !viewing){
+        notify("💬 Pesan baru dari " + custName(c), c.last || "", "chat-" + c.uid, c.uid, () => openChatByUid(c.uid));
+      }
+    });
+  }
+  arr.forEach(c => { notifSeen[c.uid] = Math.max(notifSeen[c.uid] || 0, c.ts || 0); });
+  notifReady = true;
+}
+
+let billData = {}, billSeen = {}, unsubBills = null;
+async function simpanBill(c){
+  if ((billSeen[c.uid] || 0) >= (c.ts || 0)) return;
+  billSeen[c.uid] = c.ts || 0;
+  try {
+    const snap = await get(query(ref(db, "messages/" + c.uid), limitToLast(30)));
+    const bills = []; let cur = null;
+    snap.forEach(x => {
+      const m = x.val(), teks = m.from === "buyer" ? m.text || "" : "";
+      const t = teks.match(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/);
+      if (t){ cur = { t: t[1], text: teks, ts: m.ts }; bills.push(cur); }
+      else if (cur && /│|TOTAL/.test(teks)) cur.text += "\n" + teks;
+      else cur = null;
+    });
+    for (const b of bills){
+      const r = ref(db, "bills/" + b.t);
+      if (!(await get(r)).exists())
+        await set(r, { uid: c.uid, nama: custName(c).slice(0, 20), text: b.text.slice(0, 2000), ts: b.ts });
+    }
+  } catch (err){ billSeen[c.uid] = 0; console.error(err); }
+}
+function renderBills(){
+  const cari = g("billCari").value.trim().toLowerCase();
+  const rows = Object.entries(billData)
+    .filter(([t, b]) => (t + " " + b.nama + " " + b.text).toLowerCase().includes(cari))
+    .sort((a, b) => b[1].ts - a[1].ts);
+  g("billList").innerHTML = rows.map(([t, b]) => `
+    <details class="card">
+      <summary>${esc(t)} · ${esc(b.nama || "Pembeli")} · ${fmtTime(b.ts)}</summary>
+      <pre style="white-space:pre-wrap;margin-top:10px">${esc(b.text)}</pre>
+    </details>`).join("") || `<div class="list-empty">Belum ada bill.</div>`;
+}
+g("billCari").addEventListener("input", renderBills);
+function pilihBill(){
+  const semua = { ...billData };
+  msgs.forEach(m => {   // bill di chat ini yang belum sempat tersimpan
+    const x = m.from === "buyer" && String(m.text || "").match(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/);
+    if (x && !semua[x[1]]) semua[x[1]] = { uid: active.uid, nama: nameOf(active.uid, active.name), text: m.text, ts: m.ts };
+  });
+  const rows = Object.entries(semua).sort((a, b) => b[1].ts - a[1].ts);
+  if (!rows.length){ alert("Riwayat bill masih kosong. Cek tab BILL dan pastikan rules baru sudah di-Publish."); return ""; }
+  const n = prompt("Ketik NOMOR atau TIKET bill:\n" + rows.slice(0, 15).map(([t, b], i) => (i + 1) + ". " + t + " · " + (b.nama || "Pembeli") + " · " + fmtTime(b.ts)).join("\n"));
+  if (n === null) return "";
+  const k = n.trim().toUpperCase();
+  const r = rows.find(([t]) => t === k || "VBS-" + k === t) || rows[Number(k) - 1];
+  if (!r){ alert("Bill tidak ditemukan."); return ""; }
+  if (r[1].uid !== active.uid && !confirm("Bill " + r[0] + " milik " + (r[1].nama || "pembeli") + ", bukan dari chat ini. Pesan akan terkirim ke chat yang sedang dibuka. Lanjut?")) return "";
+  return r[1].text;
+}
+
+
+// catat jam mulai dikerjakan & selesai untuk kronologi pesanan
+let unsubLog = null;
+function catatKronologi(){
+  if (unsubLog) unsubLog();
+  unsubLog = onValue(ref(db, "orders"), snap => {
+    snap.forEach(c => {
+      const x = c.val(), log = x.log || {};
+      const k = x.status === "selesai" ? "selesai" : x.kerja ? "proses" : "";
+      if (k && !log[k] && x.ts) set(ref(db, "orders/" + c.key + "/log/" + k), x.ts).catch(err => console.error(err));
+    });
+  }, err => console.error(err));
+}
+function startList(){
+  stopAll();
+  catatKronologi();
+  unsubBills = onValue(ref(db, "bills"), s => { billData = s.val() || {}; renderBills(); }, err => { console.error(err); setStatus("Riwayat bill gagal dimuat — perbarui Rules database."); });
+  unsubList = onValue(ref(db, "chatMeta"), snap => {
+    const arr = [];
+    snap.forEach(c => { arr.push({ uid: c.key, ...c.val() }); });
+    arr.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    chats = arr;
+    updateTitle();
+    renderList();
+    setStatus(labelErr);
+    checkNewChats(arr);
+    arr.forEach(simpanBill);
+  }, err => {
+    console.error(err);
+    setStatus("Inbox gagal dimuat — cek Rules di Realtime Database.");
+  });
+  unsubLabels = onValue(ref(db, "chatLabels"), snap => {
+    const m = {};
+    snap.forEach(c => { m[c.key] = c.val(); });
+    labels = m;
+    labelErr = "";
+    renderList();
+    if (active) renderTools();
+  }, err => {
+    console.error(err);
+    labelErr = "Label belum bisa dipakai — perbarui Rules database (tambah bagian chatLabels).";
+    setStatus(labelErr);
+  });
+}
+g("list").addEventListener("click", e => {
+  const f = e.target.closest(".f-chip");
+  if (f){ filter = f.dataset.f; renderList(); return; }
+  const row = e.target.closest(".row");
+  if (row) openConv(row.dataset.uid, row.dataset.name);
+});
+function openConv(uid, name){
+  active = { uid, name };
+  setTimeout(showBuyerInfo, 0);
+  msgs = [];
+  g("msgs").dataset.init = "";
+  stopMsgs();
+  unsubMsgs = onValue(query(ref(db, "messages/" + uid), limitToLast(60)), snap => {
+    const arr = []; snap.forEach(c => { arr.push({ key: c.key, ...c.val() }); });
+    msgs = arr;
+    if (active && active.uid === uid){ renderConv(); markReadAdmin(); }
+  }, err => { console.error(err); setStatus("Pesan gagal dimuat."); });
+  // kapan pembeli terakhir membaca (untuk tanda ✓✓)
+  unsubRead = onValue(ref(db, "readState/" + uid), snap => {
+    const v = snap.val() || {};
+    buyerReadAt = Number(v.buyer) || 0;
+    if (active && active.uid === uid) renderConv();
+  }, () => {});
+  update(ref(db, "chatMeta/" + uid), { unread: false }).catch(() => {});
+  renderList();
+  renderConv();
+  if (window.matchMedia("(min-width:800px)").matches) g("replyInput").focus();
+}
+// tandai pesan pembeli sebagai sudah dibaca admin
+function markReadAdmin(){
+  if (!isAdmin || !active || !fbReady || document.hidden) return;
+  const ts = msgs.filter(m => m.from === "buyer" && typeof m.ts === "number").map(m => m.ts);
+  const newest = ts.length ? Math.max(...ts) : 0;
+  if (newest > lastMarkedA){
+    lastMarkedA = newest;
+    set(ref(db, "readState/" + active.uid + "/admin"), serverTimestamp()).catch(() => {});
+    update(ref(db, "chatMeta/" + active.uid), { unread: false }).catch(() => {});
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) markReadAdmin(); });
+
+// kirim balasan (teks atau foto) dengan penanda 🕓 → ✓
+async function sendAdmin(payload, preview){
+  const uid = active.uid;
+  const r = push(ref(db, "messages/" + uid));
+  pending.add(r.key);
+  try {
+    await set(r, { from: "admin", ...payload, ts: serverTimestamp() });
+    await update(ref(db, "chatMeta/" + uid), { last: "Vince: " + String(preview).slice(0, 90), ts: serverTimestamp(), unread: false });
+    logAct("chat", (payload.img ? "Mengirim foto ke " : "Membalas ") + nameOf(uid, "pembeli"));
+  } finally {
+    pending.delete(r.key);
+    if (active && active.uid === uid) renderConv();
+  }
+}
+g("quick").innerHTML = QUICK_REPLIES.map((q, i) =>
+  `<button type="button" class="q-chip" data-i="${i}" title="${esc(q.text)}">${esc(q.label)}</button>`
+).join("");
+g("quick").addEventListener("click", e => {
+  const b = e.target.closest(".q-chip");
+  if (!b || !active) return;
+  const inp = g("replyInput");
+  inp.value = QUICK_REPLIES[Number(b.dataset.i)].text;   // masuk ke kolom balasan, masih bisa diedit
+  inp.focus();
+  if (QUICK_REPLIES[Number(b.dataset.i)].send) g("replyForm").requestSubmit();
+});
+g("back").addEventListener("click", () => {
+  stopMsgs(); active = null; msgs = [];
+  renderList(); renderConv();
+});
+
+/* ---------- balas / hapus ---------- */
+g("askReview").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin || !active) return;
+  if (!confirm("Kirim permintaan review ke pembeli ini?")) return;
+  const uid = active.uid, btn = g("askReview");
+  btn.disabled = true;
+  try {
+    const r = push(ref(db, "messages/" + uid));
+    await set(ref(db, "reviewTickets/" + r.key), true);
+    await set(r, { from: "admin", text: "Pesanan selesai! Makasih ya. Boleh kasih review?", review: true, ts: serverTimestamp() });
+    await update(ref(db, "chatMeta/" + uid), { last: "Vince: ⭐ Minta review", ts: serverTimestamp(), unread: false });
+    logAct("review", "Meminta review pembeli");
+  } catch (err){
+    console.error(err);
+    setStatus("Gagal meminta review — perbarui Rules database.");
+  } finally {
+    btn.disabled = false;
+  }
+});
+async function renderAdmReviews(){
+  const box = g("revAdmList");
+  try {
+    const data = await (await fetch(firebaseConfig.databaseURL + "/reviews.json")).json() || {};
+    box.textContent = "";
+    if (data.error){ box.textContent = "Perbarui Rules database."; return; }
+    Object.entries(data).sort((a, b) => b[1].ts - a[1].ts).forEach(([key, v]) => {
+      const row = document.createElement("div"); row.className = "x-row";
+      const txt = document.createElement("div"); txt.className = "x-main"; txt.textContent = "★".repeat(v.stars) + " " + v.name + ": " + (v.text || "");
+      const del = document.createElement("button"); del.type = "button"; del.className = "tbtn"; del.textContent = "Hapus";
+      del.onclick = async () => {
+        if (!confirm("Hapus review ini?")) return;
+        try { await remove(ref(db, "reviews/" + key)); logAct("review", "Menghapus review"); renderAdmReviews(); }
+        catch (err){ console.error(err); shopMsg("Gagal menghapus review."); }
+      };
+      row.append(txt, del); box.appendChild(row);
+    });
+  } catch (err){ console.error(err); }
+}
+const PAY_TEXT = ["*METODE PEMBAYARAN ✅*", "", "*DANA*", "✅ 087720390556", "", "*GOPAY*", "✅ 087720390556", "", "*OVO*", "✅ 087720390556", "", "*SHOPEE-PAY*", "✅ 087720390556", "", "*QRIS*", "✅ Admin 0.5%", "", "", "*SELAIN PEMBAYARAN DIATAS = PALSU/CLONE❗*"].join("\n");
+async function sendTemplate(text, preview){
+  try { await sendAdmin({ text }, preview); return true; }
+  catch (err){ console.error(err); setStatus("Gagal mengirim pesan."); return false; }
+}
+g("btnPay").addEventListener("click", () => {
+  if (!fbReady || !isAdmin || !active) return;
+  if (confirm("Kirim metode pembayaran ke pembeli ini?")) sendTemplate(PAY_TEXT, "💳 Metode pembayaran");
+});
+let doneUid = "";
+g("btnDone").addEventListener("click", () => {
+  if (!active) return;
+  doneUid = active.uid;
+  const c = chats.find(x => x.uid === active.uid) || {};
+  const all = pilihBill();
+  if (!all) return;
+  const bill = all.slice(Math.max(0, all.lastIndexOf("Tiket:")));
+  g("dUser").value = c.usn || c.name || "";
+  g("dJoki").value = [...bill.matchAll(/│ \d+\. (.+?) \| /g)].map(x => x[1]).join(", ").slice(0, 160);
+  g("dHarga").value = (bill.match(/TOTAL: Rp([\d.]+)/) || [])[1] || "";
+  g("dLama").value = "";
+  g("dTiket").value = (all.match(/VBS-[A-HJ-NP-Z2-9]{4}/g) || []).pop() || "";
+  g("doneForm").hidden = false;
+});
+g("dBatal").addEventListener("click", () => { g("doneForm").hidden = true; });
+g("dSend").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin || !active) return;
+  if (active.uid !== doneUid){ g("doneForm").hidden = true; return; }
+  const v = id => g(id).value.trim() || "-";
+  const text = ["╭━━━━━━━━━━━━━━╮", " ✅ JOKI DONE", "╰━━━━━━━━━━━━━━╯", "🎟️ Tiket : " + v("dTiket").toUpperCase(), "👤 User : " + v("dUser"), "⚔️ Joki : " + v("dJoki"), "💰 Harga : Rp " + v("dHarga"), "⏱️ Pengerjaan : " + v("dLama"), "✅ STATUS: SELESAI", "🙏 Terima kasih sudah order!"].join("\n");
+  // isi Mystery Box: 40% kode promo sekali pakai, sisanya hiasan
+  const tk = g("dTiket").value.trim().toUpperCase();
+  let kado = null;
+  try {
+    if (/^VBS-[A-HJ-NP-Z2-9]{4}$/.test(tk) && !msgs.some(m => m.kado && m.kado.t === tk)){
+      kado = { t: tk };
+      if (Math.random() < 0.4){
+        const huruf = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        const kode = Array.from(crypto.getRandomValues(new Uint8Array(9)), n => huruf[n % 32]).join("");
+        const persen = Math.random() < 0.75 ? 5 : 10;
+        await set(ref(db, "promo/" + kode), { percent: persen, ends: Date.now() + 30 * 864e5, sekali: true });
+        kado = { t: tk, kode, persen };
+      }
+    }
+    await sendAdmin(kado ? { text, kado } : { text }, "✅ Joki done");
+  } catch (err){ console.error(err); setStatus("Gagal mengirim Done."); return; }
+  g("doneForm").hidden = true;
+  // status otomatis selesai, supaya pembeli langsung dapat Mystery Box
+  const t = g("dTiket").value.trim().toUpperCase();
+  if (!/^VBS-[A-HJ-NP-Z2-9]{4}$/.test(t)){ setStatus("Tiket tidak valid, status pesanan belum diubah."); return; }
+  try { await update(ref(db, "orders/" + t), { status: "selesai", kerja: false, progres: 100, ts: serverTimestamp() }); }
+  catch (err){ console.error(err); setStatus("Status pesanan gagal diubah."); }
+});
+async function renderOrdAdm(){
+  const box = g("oList");
+  try {
+    const data = await (await fetch(firebaseConfig.databaseURL + "/orders.json")).json() || {};
+    box.textContent = "";
+    if (data.error){ box.textContent = "Perbarui Rules database."; return; }
+    const rows = Object.entries(data).sort((x, y) => y[1].ts - x[1].ts);
+    if (!rows.length) box.textContent = "Belum ada pesanan.";
+    rows.forEach(([t, o]) => {
+      const row = document.createElement("div"); row.className = "x-row";
+      const txt = document.createElement("div"); txt.className = "x-main";
+      const sel = [...g("oStatus").options].find(x => x.value === o.status);
+      txt.textContent = t + " · " + (sel ? sel.textContent : o.status);
+      const ubah = document.createElement("button"); ubah.type = "button"; ubah.className = "tbtn"; ubah.textContent = "Ubah";
+      ubah.onclick = () => { g("oTiket").value = t; g("oStatus").value = o.status; g("oTiket").scrollIntoView({ block: "center" }); };
+      const del = document.createElement("button"); del.type = "button"; del.className = "tbtn"; del.textContent = "Hapus";
+      del.onclick = async () => {
+        if (!confirm("Hapus " + t + " dari daftar pesanan?")) return;
+        try { await remove(ref(db, "orders/" + t)); logAct("pesanan", "Menghapus " + t); renderOrdAdm(); }
+        catch (err){ console.error(err); g("oInfo").textContent = "Gagal menghapus."; }
+      };
+      if (o.joki) txt.textContent += " · " + o.joki;
+      if (o.progres) txt.textContent += " · " + o.progres + "%";
+      row.style.flexWrap = "wrap";
+      const prog = document.createElement("button"); prog.type = "button"; prog.className = "tbtn"; prog.textContent = "Progres %";
+      prog.onclick = async () => {
+        const isi = prompt("Progres " + t + " (0–100):", o.progres || 0);
+        if (isi === null) return;
+        const n = Math.round(Number(isi));
+        if (!(n >= 0 && n <= 100)){ alert("Isi angka 0 sampai 100."); return; }
+        try { await update(ref(db, "orders/" + t), { progres: n, ts: serverTimestamp() }); renderOrdAdm(); }
+        catch (err){ console.error(err); g("oInfo").textContent = "Gagal menyimpan."; }
+      };
+      row.append(txt, ubah, prog);
+      if (o.q && o.status !== "selesai"){
+        const kerja = document.createElement("button"); kerja.type = "button"; kerja.className = "tbtn"; kerja.textContent = o.kerja ? "Sedang ⚔️" : "▶ Kerjakan";
+        kerja.onclick = async () => {
+          try { await update(ref(db, "orders/" + t), { kerja: !o.kerja, status: "proses", ts: serverTimestamp() }); renderOrdAdm(); }
+          catch (err){ console.error(err); g("oInfo").textContent = "Gagal menyimpan."; }
+        };
+        if (o.jadwal) txt.textContent += " 📅 " + new Date(o.jadwal).toLocaleString("id-ID", { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+        row.append(kerja);
+      }
+      row.append(del); box.appendChild(row);
+    });
+  } catch (err){ console.error(err); box.textContent = "Gagal memuat daftar."; }
+}
+function tiketValid(){
+  const t = g("oTiket").value.trim().toUpperCase();
+  if (/^VBS-[A-HJ-NP-Z2-9]{4}$/.test(t)) return t;
+  g("oInfo").textContent = "Isi tiket dulu, bentuknya VBS-XXXX.";
+  return "";
+}
+g("oSave").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin) return;
+  const t = tiketValid(); if (!t) return;
+  const status = g("oStatus").value;
+  try {
+    await update(ref(db, "orders/" + t), { status, ts: serverTimestamp() });
+    g("oInfo").textContent = "✓ " + t + " disimpan";
+    logAct("pesanan", "Status " + t + ": " + status);
+    renderOrdAdm();
+  } catch (err){ console.error(err); g("oInfo").textContent = "Gagal menyimpan — perbarui Rules database."; }
+});
+g("btnHist").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin || !active) return;
+  const all = pilihBill();
+  if (!all) return;
+  const found = [...all.matchAll(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/g)].pop();
+  if (!found){ setStatus("Belum ada bill di chat ini."); return; }
+  const t = found[1], bill = all.slice(found.index);
+  const items = [...bill.matchAll(/│ \d+\. (.+?) \| /g)].map(x => x[1]).join(", ").slice(0, 300);
+  const total = Number(((bill.match(/TOTAL: Rp([\d.]+)/) || [])[1] || "0").replace(/\./g, ""));
+  const h = msgs.filter(m => m.from === "admin" && m.harga && m.harga.t === t).pop();
+  const bayar = h ? Number(h.harga.total) : total;
+  if (!bayar){ alert("Tentukan harganya dulu lewat tombol 💰 Harga."); return; }
+  if (msgs.some(m => m.from === "admin" && m.riwayat && m.riwayat.t === t)){ alert(t + " sudah ada di riwayat."); return; }
+  if (!confirm("Pembayaran " + t + " (Rp" + bayar.toLocaleString("id-ID") + ") sudah masuk? Pesanan akan dimasukkan ke riwayat pembeli.")) return;
+  let ok = true;
+  try { await sendAdmin({ text: "✅ Pembayaran selesai. Pesanan " + t + " sudah masuk riwayat di Akun kamu.", riwayat: { t, items, total: bayar } }, "✅ Pembayaran selesai " + t); }
+  catch (err){ console.error(err); setStatus("Gagal mengirim pesan."); ok = false; }
+  if (!ok) return;
+  logAct("pesanan", "Masuk riwayat: " + t);
+  // kode promo dari box hanya sekali pakai: hapus setelah dibayar
+  const pk = bill.match(/Promo ([A-Z0-9]{3,16}) -/);
+  if (pk) get(ref(db, "promo/" + pk[1] + "/sekali")).then(x => { if (x.val() === true) return remove(ref(db, "promo/" + pk[1])); }).catch(err => console.error(err));
+  set(ref(db, "sales/" + t), { total: bayar, ts: serverTimestamp() }).catch(err => { console.error(err); setStatus("Omzet gagal dicatat — perbarui Rules database."); });
+  try {
+    const lama = await (await fetch(firebaseConfig.databaseURL + "/orders/" + t + ".json")).json();
+    if (!lama) await set(ref(db, "orders/" + t), { status: "dibayar", ts: serverTimestamp() });
+  } catch (err){ console.error(err); }
+});
+g("btnPrice").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin || !active) return;
+  const all = pilihBill();
+  if (!all) return;
+  const found = [...all.matchAll(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/g)].pop();
+  if (!found){ setStatus("Belum ada bill di chat ini."); return; }
+  const t = found[1], prem = /^📅 Proses: DIJADWALKAN/m.test(all.slice(found.index));
+  const isi = prompt("Harga joki untuk " + t + (prem ? " (tanpa biaya jadwal, +2.000 otomatis)" : "") + ":");
+  if (isi === null) return;
+  const angka = Number(isi.replace(/\D/g, ""));
+  if (!angka){ alert("Isi angka harganya."); return; }
+  const total = angka + (prem ? 2000 : 0);
+  try { await sendAdmin({ text: "💰 Harga pesanan " + t + ": Rp" + total.toLocaleString("id-ID") + (prem ? " (sudah termasuk biaya jadwal)" : "") + ". Kalau setuju, silakan bayar ya.", harga: { t, total } }, "💰 Harga " + t); }
+  catch (err){ console.error(err); setStatus("Gagal mengirim harga."); }
+});
+g("btnQueue").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin || !active) return;
+  const all = pilihBill();
+  if (!all) return;
+  const found = [...all.matchAll(/Tiket: (VBS-[A-HJ-NP-Z2-9]{4})/g)].pop();
+  if (!found){ setStatus("Belum ada bill di chat ini."); return; }
+  const t = found[1];
+  const j = all.slice(found.index).match(/^🗓️ Jadwal: .*?(\d\d)\/(\d\d)\/(\d{4}) (\d\d:\d\d)/m);
+  const jadwal = j ? new Date(j[3] + "-" + j[2] + "-" + j[1] + "T" + j[4]).getTime() : 0;
+  if (!confirm("Masukkan " + t + (jadwal ? " (dijadwalkan)" : " (secepatnya)") + " ke antrian?")) return;
+  try {
+    const lama = await (await fetch(firebaseConfig.databaseURL + "/orders/" + t + ".json")).json();
+    if (lama && lama.q && lama.status !== "selesai"){ alert(t + " sudah ada di antrian."); return; }
+    await update(ref(db, "orders/" + t), { status: "proses", jadwal, kerja: false, progres: 0, joki: /BILL KHUSUS/.test(all) ? "Joki khusus" : [...all.matchAll(/│ \d+\. (.+?) \| /g)].map(x => x[1]).join(", ").slice(0, 200), q: serverTimestamp(), ts: serverTimestamp() });
+    await sendAdmin({ text: "⏳ Pesanan " + t + " sudah masuk antrian" + (jadwal ? " sesuai jadwalmu" : "") + ". Cek posisinya di tombol Cek antrian." }, "⏳ Masuk antrian " + t);
+    logAct("pesanan", "Masuk antrian: " + t);
+  } catch (err){ console.error(err); setStatus("Gagal memasukkan ke antrian — cek Rules database."); }
+});
+g("btnFormat").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin || !active) return;
+  try { await sendAdmin({ text: ["FORMAT JOKI VINCE BLOXSTORE", "Dilarang tabrak akun saat joki", "Username: ", "Password: "].join("\n"), format: true }, "📋 Format joki"); }
+  catch (err){ console.error(err); setStatus("Gagal mengirim format."); }
+});
+g("btnWipe").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin || !active) return;
+  const uid = active.uid;
+  const target = msgs.filter(m => m.from === "buyer" && (m.rahasia || /pass|sandi|\bpw\b/i.test(m.text || "")));
+  if (!target.length){ alert("Tidak ada pesan berisi password di chat ini."); return; }
+  if (!confirm("Hapus " + target.length + " pesan berisi password? Tidak bisa dikembalikan.")) return;
+  try { for (const m of target) await hapusPesan(uid, m); logAct("chat", "Menghapus data login pembeli"); }
+  catch (err){ console.error(err); setStatus("Gagal menghapus."); }
+});
+/* ---------- salin, balas, hapus pesan ---------- */
+async function hapusPesan(uid, m){
+  const terakhir = msgs.length && msgs[msgs.length - 1].key === m.key;
+  await set(ref(db, "messages/" + uid + "/" + m.key), { from: m.from, ts: m.ts, text: "🚫 Pesan ini telah dihapus", dihapus: true });
+  if (terakhir) await update(ref(db, "chatMeta/" + uid), { last: "🚫 Pesan dihapus" });
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-aksi]");
+  if (!b) return;
+  const m = msgs.find(x => x.key === b.dataset.k);
+  if (!m) return;
+  const inp = document.getElementById("replyInput");
+  const rahasia = m.rahasia || /pass|sandi|\bpw\b/i.test(m.text || "");
+  if (b.dataset.aksi === "salin"){
+    try { await navigator.clipboard.writeText(m.text || ""); b.textContent = "Tersalin ✓"; }
+    catch (err){ b.textContent = "Gagal salin"; }
+  } else if (b.dataset.aksi === "balas"){
+    const q = m.img ? "📷 Foto" : rahasia && !m.format ? "data login" : String(m.text || "").replace(/\s+/g, " ");
+    window.pasangBalas(q.length > 80 ? q.slice(0, 80) + "…" : q, inp, active.uid);
+  } else if (b.dataset.aksi === "hapus"){
+    if (!fbReady || !isAdmin || !active) return;
+    if (!confirm("Hapus pesan ini?")) return;
+    try { await hapusPesan(active.uid, m); }
+    catch (err){ console.error(err); alert("Gagal menghapus pesan."); }
+  }
+});
+
+g("replyForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!fbReady || !isAdmin || !active) return;
+  const inp = g("replyInput"), btn = g("replyBtn");
+  const text = inp.value.trim();
+  if (!text) return;
+  btn.disabled = true;
+  inp.value = "";
+  try {
+    const k = window.balasan && window.balasan.ruang === active.uid ? window.balasan.text : "";
+    await sendAdmin(k ? { text, replyTo: k } : { text }, text);
+    window.batalBalas();
+  } catch (err){
+    console.error(err);
+    inp.value = text;
+    setStatus("Gagal mengirim balasan.");
+  } finally {
+    btn.disabled = false;
+    inp.focus();
+  }
+});
+async function setLabel(uid, obj, logText){
+  try {
+    await update(ref(db, "chatLabels/" + uid), obj);
+    if (logText) logAct("label", logText);
+  } catch (err){
+    console.error(err);
+    setStatus("Label gagal disimpan — pastikan Rules database sudah diperbarui.");
+  }
+}
+async function deleteChat(){
+  if (!fbReady || !isAdmin || !active) return;
+  if (!confirm("Hapus seluruh percakapan dengan " + nameOf(active.uid, active.name) + "? Tidak bisa dibatalkan.")) return;
+  const uid = active.uid;
+  const who = nameOf(uid, active.name);
+  try {
+    stopMsgs();
+    active = null; msgs = [];
+    await remove(ref(db, "messages/" + uid));
+    await remove(ref(db, "chatMeta/" + uid));
+    remove(ref(db, "chatLabels/" + uid)).catch(() => {});
+    logAct("chat", "Menghapus chat " + who);
+  } catch (err){
+    console.error(err);
+    setStatus("Gagal menghapus percakapan.");
+  }
+  renderList();
+  renderConv();
+}
+g("tools").addEventListener("click", e => {
+  const b = e.target.closest(".t-btn");
+  if (!b || !fbReady || !isAdmin || !active) return;
+  const uid = active.uid, L = labels[uid] || {}, act = b.dataset.act;
+  const who = nameOf(uid, active.name);
+  if (act === "flag") setLabel(uid, { flag: L.flag ? null : true }, (L.flag ? "Melepas tanda " : "Menandai ") + who);
+  else if (act === "unpaid" || act === "paid") setLabel(uid, { pay: L.pay === act ? null : act },   // ketuk lagi = hapus label
+    L.pay === act ? "Menghapus label bayar " + who : (act === "paid" ? "Menandai SUDAH BAYAR: " : "Menandai BELUM BAYAR: ") + who);
+  else if (act === "del") deleteChat();
+});
+
+g("replyAttach").addEventListener("click", () => g("replyFile").click());
+g("replyFile").addEventListener("change", async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!f || !fbReady || !isAdmin || !active) return;
+  const btn = g("replyAttach");
+  btn.disabled = true;
+  try {
+    const img = await compressImage(f);
+    await sendAdmin({ img }, "📷 Foto");
+  } catch (err){
+    console.error(err);
+    setStatus(err && err.message === "Foto terlalu besar" ? "Foto terlalu besar, coba foto lain." : "Foto gagal dikirim.");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* ---------- TOKO: diskon, pengumuman, menu tambahan ---------- */
+const BASE_CATS = ["Level","Mastery","Fighting Style","Instinct","Belly & Fragment","Bounty","Material","Belt (Dojo)","Race","Upgrade Race","Race V4","Sword / Gun","Awakening","Bundle (Hemat)","Kitsune","Boss Service","Levi Service","Sea Service / Event"];
+const rp = n => "Rp" + Number(n || 0).toLocaleString("id-ID");
+let storeData = {}, discDirty = false, editingKey = null, shopTimer;
+
+function shopMsg(t){
+  const m = g("shopMsg");
+  m.textContent = t;
+  clearTimeout(shopTimer);
+  shopTimer = setTimeout(() => { m.textContent = ""; }, 5000);
+}
+function startStore(){
+  if (unsubStore) unsubStore();
+  unsubStore = onValue(ref(db, "store"), snap => {
+    storeData = snap.val() || {};
+    renderShop();
+    renderFruitsAdmin();
+    renderEstimasi();
+  }, err => { console.error(err); shopMsg("Data toko gagal dimuat — perbarui Rules database."); });
+}
+function renderEstimasi(){
+  const box = g("eList"); box.textContent = "";
+  Object.entries(storeData.estimasi || {}).forEach(([key, x]) => {
+    const row = document.createElement("div"); row.className = "x-row";
+    const txt = document.createElement("div"); txt.className = "x-main"; txt.textContent = x.nama + " · " + x.waktu;
+    const del = document.createElement("button"); del.type = "button"; del.className = "tbtn"; del.textContent = "Hapus";
+    del.onclick = () => remove(ref(db, "store/estimasi/" + key)).catch(() => shopMsg("Gagal menghapus."));
+    row.append(txt, del); box.appendChild(row);
+  });
+}
+g("eSave").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin) return;
+  const nama = g("eNama").value.trim(), waktu = g("eWaktu").value.trim();
+  if (!nama || !waktu){ shopMsg("Isi nama dan perkiraan waktunya."); return; }
+  const lama = Object.entries(storeData.estimasi || {}).find(([, x]) => x.nama.toLowerCase() === nama.toLowerCase());
+  try {
+    await set(lama ? ref(db, "store/estimasi/" + lama[0]) : push(ref(db, "store/estimasi")), { nama, waktu });
+    g("eNama").value = g("eWaktu").value = "";
+    shopMsg("✓ Perkiraan disimpan");
+  } catch (err){ console.error(err); shopMsg("Gagal menyimpan — perbarui Rules database."); }
+});
+function updateDiscPreview(){
+  const pct = Math.round(Number(g("discPercent").value) || 0);
+  const on = g("discActive").checked && pct > 0 && pct <= 90;
+  g("discPreview").textContent = on
+    ? "Contoh: Godhuman " + rp(28000) + " → " + rp(Math.max(50, Math.round(28000 * (100 - pct) / 100 / 50) * 50)) + " (-" + pct + "%)"
+    : "Diskon nonaktif — pembeli melihat harga normal.";
+}
+function catKey(s){ return String(s || "").trim().toLowerCase(); }
+function setCatValue(name){
+  const sel = g("mCat");
+  const hit = [...sel.options].find(o => catKey(o.value) === catKey(name));
+  if (hit){ sel.value = hit.value; return; }
+  if (name){ const o = document.createElement("option"); o.value = name; o.textContent = name; sel.appendChild(o); sel.value = name; }
+}
+function renderAnn(){
+  const box = g("annAdmList");
+  box.textContent = "";
+  Object.entries(storeData.announcements || {}).sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0)).forEach(([key, a]) => {
+    const row = document.createElement("div"); row.className = "x-row";
+    const txt = document.createElement("div"); txt.className = "x-main"; txt.textContent = a.text || "";
+    const del = document.createElement("button"); del.type = "button"; del.className = "tbtn"; del.textContent = "Hapus";
+    del.onclick = async () => {
+      if (!confirm("Hapus pengumuman ini?")) return;
+      try { await remove(ref(db, "store/announcements/" + key)); logAct("pengumuman", "Menghapus pengumuman"); }
+      catch (err){ console.error(err); shopMsg("Gagal menghapus pengumuman."); }
+    };
+    row.append(txt, del); box.appendChild(row);
+  });
+}
+g("annSend").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin) return;
+  const text = g("annText").value.trim().slice(0, 400);
+  if (!text){ shopMsg("Tulis pengumumannya dulu."); return; }
+  try {
+    await set(push(ref(db, "store/announcements")), { text, ts: serverTimestamp() });
+    g("annText").value = "";
+    logAct("pengumuman", "Mengirim pengumuman: " + text.slice(0, 80));
+    shopMsg("✓ Pengumuman terkirim");
+  } catch (err){
+    console.error(err);
+    shopMsg("Gagal mengirim pengumuman — perbarui Rules database.");
+  }
+});
+g("closeBtn").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin) return;
+  const st = g("tokoStatus").value;
+  try {
+    await set(ref(db, "store/status"), st);
+    logAct("toko", "Status toko: " + st);
+    shopMsg("✓ Status toko disimpan");
+  } catch (err){
+    console.error(err);
+    shopMsg("Gagal mengubah status toko — perbarui Rules database.");
+  }
+});
+let promoWatch = false;
+function renderPromoAdm(data){
+  const box = g("pList"); box.textContent = "";
+  Object.entries(data).forEach(([code, v]) => {
+    const row = document.createElement("div"); row.className = "x-row";
+    const txt = document.createElement("div"); txt.className = "x-main";
+    txt.textContent = code + " · " + v.percent + "%" + (v.min ? " · min Rp" + v.min.toLocaleString("id-ID") : "") + (v.ends ? (v.ends <= Date.now() ? " · berakhir" : " · s/d " + new Date(v.ends).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })) : "");
+    const del = document.createElement("button"); del.type = "button"; del.className = "tbtn"; del.textContent = "Hapus";
+    del.onclick = async () => {
+      if (!confirm("Hapus kode " + code + "?")) return;
+      try { await remove(ref(db, "promo/" + code)); logAct("promo", "Menghapus kode " + code); }
+      catch (err){ console.error(err); shopMsg("Gagal menghapus kode."); }
+    };
+    row.append(txt, del); box.appendChild(row);
+  });
+}
+g("pSave").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin) return;
+  const code = g("pKode").value.trim().toUpperCase(), percent = Math.round(Number(g("pPersen").value));
+  const ends = g("pEnds").value ? new Date(g("pEnds").value).getTime() : 0;
+  const min = Math.max(0, Math.round(Number(g("pMin").value) || 0));
+  if (!/^[A-Z0-9]{3,16}$/.test(code)){ shopMsg("Kode hanya huruf dan angka, 3–16 karakter."); return; }
+  if (!(percent >= 1 && percent <= 50)){ shopMsg("Potongan harus 1–50%."); return; }
+  try {
+    await set(ref(db, "promo/" + code), { percent, ...(min ? { min } : {}), ...(ends ? { ends } : {}) });
+    g("pKode").value = g("pPersen").value = g("pMin").value = g("pEnds").value = "";
+    logAct("promo", "Menyimpan kode " + code + " " + percent + "%");
+    shopMsg("✓ Kode " + code + " disimpan");
+  } catch (err){ console.error(err); shopMsg("Gagal menyimpan kode — perbarui Rules database."); }
+});
+function renderShop(){
+  if (!promoWatch && fbReady && isAdmin){
+    promoWatch = true;
+    onValue(ref(db, "promo"), snap => renderPromoAdm(snap.val() || {}), err => { console.error(err); promoWatch = false; });
+  }
+  const st = storeData.status || (storeData.closed === true ? "tutup" : "buka");
+  g("tokoStatus").value = st;
+  g("closeInfo").textContent = "Sekarang: " + g("tokoStatus").selectedOptions[0].textContent;
+  renderAnn();
+  renderAdmReviews();
+  const d = storeData.discount || {};
+  if (!discDirty){
+    g("discActive").checked = d.active === true;
+    g("discPercent").value = d.percent != null ? d.percent : "";
+    g("discText").value = d.text || "";
+    g("discEnds").value = d.ends ? new Date(d.ends - new Date(d.ends).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
+  }
+  updateDiscPreview();
+
+  const entries = Object.entries(storeData.menu || {}).map(([key, m]) => ({ key, ...m }));
+  entries.sort((a, b) => String(a.cat).localeCompare(String(b.cat)) || String(a.name).localeCompare(String(b.name)));
+  const catEntries = Object.entries(storeData.cats || {}).map(([key, c]) => ({ key, ...c }))
+    .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+  // pilihan kategori di form menu (nilai yang sedang dipilih dipertahankan)
+  const sel = g("mCat"), cur = sel.value;
+  const known = [...BASE_CATS, ...catEntries.map(c => c.name)].map(catKey);
+  const orphan = [...new Set(entries.map(m => m.cat).filter(Boolean))].filter(n => !known.includes(catKey(n)));
+  const opt = n => `<option value="${esc(n)}">${esc(n)}</option>`;
+  sel.innerHTML = `<option value="">— pilih kategori —</option>`
+    + (catEntries.length ? `<optgroup label="Kategori event buatanmu">${catEntries.map(c => opt(c.name)).join("")}</optgroup>` : "")
+    + `<optgroup label="Kategori bawaan">${BASE_CATS.map(opt).join("")}</optgroup>`
+    + (orphan.length ? `<optgroup label="Lainnya">${orphan.map(opt).join("")}</optgroup>` : "");
+  if (cur) setCatValue(cur);
+
+  // daftar kategori buatan admin
+  g("catItems").innerHTML = catEntries.length ? catEntries.map(c => {
+    const n = entries.filter(m => catKey(m.cat) === catKey(c.name)).length;
+    return `
+    <div class="x-row">
+      <div class="x-main">
+        <div class="x-name">${esc(c.name)}</div>
+        <div class="x-sub">${n} menu · tampil di ${c.top ? "paling atas" : "paling bawah"}</div>
+      </div>
+      <button type="button" class="tbtn" data-act="pos" data-key="${esc(c.key)}">${c.top ? "⬇ Bawah" : "⬆ Atas"}</button>
+      <button type="button" class="tbtn" data-act="delcat" data-key="${esc(c.key)}">Hapus</button>
+    </div>`;
+  }).join("") : `<div class="list-empty">Belum ada kategori buatanmu.</div>`;
+
+  // daftar menu tambahan
+  g("extraList").innerHTML = entries.length ? entries.map(m => `
+    <div class="x-row">
+      <div class="x-main">
+        <div class="x-name">${esc(m.name)}</div>
+        <div class="x-sub">${esc(m.cat)} · ${rp(m.price)}${m.desc ? " · " + esc(m.desc) : ""}</div>
+      </div>
+      <button type="button" class="tbtn" data-act="edit" data-key="${esc(m.key)}">Ubah</button>
+      <button type="button" class="tbtn" data-act="del" data-key="${esc(m.key)}">Hapus</button>
+    </div>`).join("") : `<div class="list-empty">Belum ada menu tambahan.</div>`;
+}
+
+["discActive", "discPercent", "discText"].forEach(id => {
+  g(id).addEventListener("input", () => { discDirty = true; updateDiscPreview(); });
+  g(id).addEventListener("change", () => { discDirty = true; updateDiscPreview(); });
+});
+g("discSave").addEventListener("click", async () => {
+  if (!fbReady || !isAdmin) return;
+  const raw = g("discPercent").value.trim();
+  const percent = raw === "" ? 0 : Math.round(Number(raw));
+  const active = g("discActive").checked;
+  if (!(percent >= 0 && percent <= 90)){ shopMsg("Diskon harus antara 0 dan 90%."); return; }
+  if (active && percent < 1){ shopMsg("Isi persen diskon dulu (1–90)."); return; }
+  try {
+    const ends = g("discEnds").value ? new Date(g("discEnds").value).getTime() : 0;
+    if (active && ends && ends <= Date.now()){ shopMsg("Waktu berakhir sudah lewat, pilih yang lain."); return; }
+    await set(ref(db, "store/discount"), { active, percent, text: g("discText").value.trim().slice(0, 120), ...(ends ? { ends } : {}) });
+    discDirty = false;
+    logAct("diskon", active ? "Mengaktifkan diskon " + percent + "%" : "Mematikan diskon");
+    shopMsg(active ? "✓ Diskon " + percent + "% aktif — langsung tampil di toko" : "✓ Diskon dimatikan");
+  } catch (err){
+    console.error(err);
+    shopMsg("Gagal menyimpan — perbarui Rules database.");
+  }
+});
+
+function resetMenuForm(){
+  editingKey = null;
+  g("menuForm").reset();
+  g("mSubmit").textContent = "Tambah Menu";
+  g("mCancel").hidden = true;
+}
+g("mCancel").addEventListener("click", resetMenuForm);
+g("menuForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!fbReady || !isAdmin) return;
+  const cat = g("mCat").value.trim().slice(0, 30);
+  const name = g("mName").value.trim().slice(0, 60);
+  const desc = g("mDesc").value.trim().slice(0, 120);
+  const rawPrice = g("mPrice").value.trim();
+  const price = Math.round(Number(rawPrice));
+  if (!cat || !name){ shopMsg("Isi kategori dan nama menu."); return; }
+  if (rawPrice === "" || !isFinite(price) || price < 0){ shopMsg("Isi harga dengan angka, contoh: 25000"); return; }
+  const data = { cat, name, desc, price };
+  const wasEdit = !!editingKey;
+  try {
+    if (editingKey) await set(ref(db, "store/menu/" + editingKey), data);
+    else await set(push(ref(db, "store/menu")), data);
+    logAct("menu", (wasEdit ? "Mengubah menu: " : "Menambah menu: ") + name + " (" + rp(price) + ")");
+    resetMenuForm();
+    shopMsg(wasEdit ? "✓ Menu diperbarui" : "✓ Menu ditambahkan — langsung tampil di toko");
+  } catch (err){
+    console.error(err);
+    shopMsg("Gagal menyimpan — perbarui Rules database.");
+  }
+});
+g("extraList").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act]");
+  if (!b || !fbReady || !isAdmin) return;
+  const key = b.dataset.key;
+  const m = (storeData.menu || {})[key];
+  if (!m) return;
+  if (b.dataset.act === "edit"){
+    editingKey = key;
+    setCatValue(m.cat || ""); g("mName").value = m.name || "";
+    g("mDesc").value = m.desc || ""; g("mPrice").value = m.price != null ? m.price : "";
+    g("mSubmit").textContent = "Simpan Perubahan";
+    g("mCancel").hidden = false;
+    g("menuForm").scrollIntoView({ behavior: "smooth", block: "center" });
+  } else if (b.dataset.act === "del"){
+    if (!confirm('Hapus menu "' + m.name + '" dari toko?')) return;
+    try {
+      await remove(ref(db, "store/menu/" + key));
+      if (editingKey === key) resetMenuForm();
+      logAct("menu", "Menghapus menu: " + m.name);
+      shopMsg("✓ Menu dihapus");
+    } catch (err){
+      console.error(err);
+      shopMsg("Gagal menghapus menu.");
+    }
+  }
+});
+
+g("catForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!fbReady || !isAdmin) return;
+  const name = g("cName").value.trim().slice(0, 30);
+  if (!name){ shopMsg("Isi nama kategori dulu."); return; }
+  const taken = [...BASE_CATS, ...Object.values(storeData.cats || {}).map(c => c.name)].some(n => catKey(n) === catKey(name));
+  if (taken){ shopMsg("Kategori itu sudah ada."); return; }
+  try {
+    await set(push(ref(db, "store/cats")), { name, top: g("cTop").checked, ts: serverTimestamp() });
+    g("cName").value = "";
+    logAct("kategori", "Membuat kategori: " + name);
+    shopMsg("✓ Kategori dibuat — pilih di kolom Kategori untuk mengisinya dengan menu");
+  } catch (err){
+    console.error(err);
+    shopMsg("Gagal menyimpan — perbarui Rules database.");
+  }
+});
+async function deleteCategory(key){
+  const c = (storeData.cats || {})[key];
+  if (!c) return;
+  const items = Object.entries(storeData.menu || {}).filter(([k, m]) => catKey(m.cat) === catKey(c.name));
+  const ask = items.length
+    ? 'Hapus kategori "' + c.name + '" beserta ' + items.length + " menu di dalamnya? Tidak bisa dibatalkan."
+    : 'Hapus kategori "' + c.name + '"?';
+  if (!confirm(ask)) return;
+  const paths = { ["cats/" + key]: null };
+  items.forEach(([k]) => { paths["menu/" + k] = null; });
+  try {
+    try {
+      await update(ref(db, "store"), paths);                       // sekaligus (atomik)
+    } catch (e1){
+      await Promise.all(Object.keys(paths).map(pth => remove(ref(db, "store/" + pth))));   // cadangan
+    }
+    if (editingKey && items.some(([k]) => k === editingKey)) resetMenuForm();
+    logAct("kategori", "Menghapus kategori: " + c.name + (items.length ? " (" + items.length + " menu)" : ""));
+    shopMsg("✓ Kategori dihapus");
+  } catch (err){
+    console.error(err);
+    shopMsg("Gagal menghapus kategori.");
+  }
+}
+g("catItems").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act]");
+  if (!b || !fbReady || !isAdmin) return;
+  const key = b.dataset.key, c = (storeData.cats || {})[key];
+  if (!c) return;
+  if (b.dataset.act === "delcat") return deleteCategory(key);
+  if (b.dataset.act === "pos"){
+    try { await update(ref(db, "store/cats/" + key), { top: !c.top }); logAct("kategori", "Memindah kategori " + c.name + " ke " + (c.top ? "bawah" : "atas")); }
+    catch (err){ console.error(err); shopMsg("Gagal mengubah posisi."); }
+  }
+});
+
+/* ---------- identitas, status online, catatan aktivitas ---------- */
+let me = null, presenceUnsub = null, hbTimer = null;
+function logAct(type, text){
+  if (!fbReady || !me) return;
+  push(ref(db, "activity"), { uid: me.uid, user: me.name, type, text: String(text).slice(0, 200), ts: serverTimestamp() }).catch(() => {});
+}
+function stopPresence(){
+  if (presenceUnsub){ presenceUnsub(); presenceUnsub = null; }
+  if (hbTimer){ clearInterval(hbTimer); hbTimer = null; }
+}
+function startPresence(){
+  stopPresence();
+  if (!me) return;
+  const pr = ref(db, "presence/" + me.uid);
+  presenceUnsub = onValue(ref(db, ".info/connected"), snap => {
+    if (snap.val() !== true) return;
+    onDisconnect(pr).set({ username: me.name, online: false, lastSeen: serverTimestamp() })
+      .then(() => set(pr, { username: me.name, online: true, lastSeen: serverTimestamp() }))
+      .catch(() => {});
+  });
+  hbTimer = setInterval(() => {
+    if (!document.hidden) update(pr, { lastSeen: serverTimestamp() }).catch(() => {});
+  }, 60000);
+}
+async function goOffline(){
+  if (!me || !fbReady) return;
+  stopPresence();
+  const pr = ref(db, "presence/" + me.uid);
+  try {
+    await onDisconnect(pr).cancel();
+    await set(pr, { username: me.name, online: false, lastSeen: serverTimestamp() });
+  } catch (e) {}
+}
+
+/* ---------- chat dengan owner ---------- */
+let dmMsgs = [], dmUnread = false, dmUnsub = null, dmMetaUnsub = null;
+let dmReady = false;
+function stopDm(){
+  dmReady = false;
+  if (dmUnsub){ dmUnsub(); dmUnsub = null; }
+  if (dmMetaUnsub){ dmMetaUnsub(); dmMetaUnsub = null; }
+  dmMsgs = []; dmUnread = false;
+  g("dmDot").hidden = true;
+}
+function startDm(){
+  stopDm();
+  if (!me) return;
+  const uid = me.uid;
+  dmUnsub = onValue(query(ref(db, "staffChat/" + uid), limitToLast(80)), snap => {
+    const arr = []; snap.forEach(c => { arr.push({ key: c.key, ...c.val() }); });
+    dmMsgs = arr;
+    if (tab === "dm"){ renderDm(); markDmRead(); }
+  }, () => {});
+  dmMetaUnsub = onValue(ref(db, "staffMeta/" + uid), snap => {
+    const v = snap.val() || {};
+    const was = dmUnread;
+    dmUnread = !!v.unreadAdmin;
+    g("dmDot").hidden = !(dmUnread && tab !== "dm");
+    if (dmUnread && !was && dmReady && !(tab === "dm" && !document.hidden)){
+      notify("👑 Pesan dari Owner", v.last || "", "owner-dm", "", () => { window.focus(); tab = "dm"; applyTab(); markDmRead(); renderDm(); });
+    }
+    dmReady = true;
+    if (tab === "dm" && dmUnread) markDmRead();
+  }, () => {});
+}
+function markDmRead(){
+  if (!fbReady || !me || !dmUnread) return;
+  update(ref(db, "staffMeta/" + me.uid), { unreadAdmin: false }).catch(() => {});
+}
+function renderDm(){
+  const box = g("dmMsgs");
+  const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.innerHTML = dmMsgs.length ? dmMsgs.map(m => `
+    <div class="msg ${m.from === "admin" ? "me" : "them"}">
+      <div class="bubble">${esc(m.text)}</div>
+      <div class="mt">${m.from === "owner" ? "Owner · " : ""}${fmtTime(m.ts)}</div>
+    </div>`).join("") : `<div class="msgs-empty">Belum ada pesan dengan owner.</div>`;
+  if (stick || !box.dataset.init){ box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
+}
+g("dmForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!fbReady || !isAdmin || !me) return;
+  const inp = g("dmInput"), btn = g("dmBtn");
+  const text = inp.value.trim();
+  if (!text) return;
+  btn.disabled = true;
+  inp.value = "";
+  try {
+    await set(push(ref(db, "staffChat/" + me.uid)), { from: "admin", text, ts: serverTimestamp() });
+    await update(ref(db, "staffMeta/" + me.uid), { name: me.name, last: "Admin: " + text.slice(0, 80), ts: serverTimestamp(), unreadOwner: true });
+  } catch (err){
+    console.error(err);
+    inp.value = text;
+    setStatus("Pesan ke owner gagal dikirim.");
+  } finally {
+    btn.disabled = false;
+    inp.focus();
+  }
+});
+
+/* ---------- akun admin tambahan (dibuat owner lewat owner.html) ---------- */
+function usernameToEmail(u){
+  if (u === OWNER_USERNAME) return null;           // akun owner hanya untuk owner.html
+  if (u === ADMIN_USERNAME) return ADMIN_EMAIL;
+  return /^[a-z0-9._-]{3,20}$/.test(u) ? u + "@jokivince.app" : null;
+}
+// admin tambahan: kalau aksesnya dicabut owner, otomatis keluar
+function startSelfWatch(uid){
+  if (unsubSelf) unsubSelf();
+  unsubSelf = onValue(ref(db, "admins/" + uid), snap => {
+    if (!snap.exists()){ setStatus("Akses admin akun ini sudah dicabut."); signOut(auth).catch(() => {}); }
+  }, () => {});
+}
+
+/* ---------- FRUITS: nama, harga, stok ---------- */
+let fruitEditing = null, fruitTimer;
+function fruitNote(t){
+  const m = g("fruitMsg");
+  m.textContent = t;
+  clearTimeout(fruitTimer);
+  fruitTimer = setTimeout(() => { m.textContent = ""; }, 5000);
+}
+function renderFruitsAdmin(){
+  const items = Object.entries(storeData.fruits || {}).map(([key, f]) => ({ key, ...f }))
+    .sort((a, b) => ((b.stock > 0) - (a.stock > 0)) || String(a.name).localeCompare(String(b.name)));
+  g("fruitList").innerHTML = items.length ? items.map(f => `
+    <div class="fx">
+      <div class="fx-top">
+        <div class="x-name">${esc(f.name)}</div>
+        <div class="x-sub">${rp(f.price)}${f.desc ? " · " + esc(f.desc) : ""} · ${f.stock > 0 ? "Stok " + f.stock : '<span class="out-tag">HABIS</span> (di toko: belum di-restock)'}</div>
+      </div>
+      <div class="fx-act">
+        <div class="stk">
+          <button type="button" class="tbtn" data-act="dec" data-key="${esc(f.key)}" aria-label="Kurangi stok">−</button>
+          <span class="stk-n">${Number(f.stock) || 0}</span>
+          <button type="button" class="tbtn" data-act="inc" data-key="${esc(f.key)}" aria-label="Tambah stok">+</button>
+        </div>
+        <button type="button" class="tbtn" data-act="edit" data-key="${esc(f.key)}">Ubah</button>
+        <button type="button" class="tbtn" data-act="del" data-key="${esc(f.key)}">Hapus</button>
+      </div>
+    </div>`).join("") : `<div class="list-empty">Belum ada fruit. Tambahkan lewat form di atas.</div>`;
+}
+function resetFruitForm(){
+  fruitEditing = null;
+  g("fruitForm").reset();
+  g("fSubmit").textContent = "Tambah Fruit";
+  g("fCancel").hidden = true;
+}
+g("fCancel").addEventListener("click", resetFruitForm);
+g("fruitForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!fbReady || !isAdmin) return;
+  const name = g("fName").value.trim().slice(0, 40);
+  const desc = g("fDesc").value.trim().slice(0, 120);
+  const rawPrice = g("fPrice").value.trim(), rawStock = g("fStock").value.trim();
+  const price = Math.round(Number(rawPrice)), stock = Math.floor(Number(rawStock));
+  if (!name){ fruitNote("Isi nama fruit."); return; }
+  if (rawPrice === "" || !isFinite(price) || price < 0){ fruitNote("Isi harga dengan angka, contoh: 45000"); return; }
+  if (rawStock === "" || !isFinite(stock) || stock < 0 || stock > 9999){ fruitNote("Isi stok dengan angka 0–9999."); return; }
+  const dupe = Object.entries(storeData.fruits || {}).some(([k, f]) => k !== fruitEditing && String(f.name).trim().toLowerCase() === name.toLowerCase());
+  if (dupe){ fruitNote("Fruit itu sudah ada. Ubah stoknya saja lewat tombol + dan −."); return; }
+  const wasEdit = !!fruitEditing;
+  try {
+    const data = { name, desc, price, stock };
+    if (fruitEditing) await set(ref(db, "store/fruits/" + fruitEditing), data);
+    else await set(push(ref(db, "store/fruits")), data);
+    logAct("fruit", (wasEdit ? "Mengubah fruit: " : "Menambah fruit: ") + name + " (stok " + stock + ", " + rp(price) + ")");
+    resetFruitForm();
+    fruitNote(wasEdit ? "✓ Fruit diperbarui" : "✓ Fruit ditambahkan — langsung tampil di toko");
+  } catch (err){
+    console.error(err);
+    fruitNote("Gagal menyimpan — perbarui Rules database.");
+  }
+});
+g("fruitList").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act]");
+  if (!b || !fbReady || !isAdmin) return;
+  const key = b.dataset.key, f = (storeData.fruits || {})[key];
+  if (!f) return;
+  const act = b.dataset.act;
+  if (act === "inc" || act === "dec"){
+    const delta = act === "inc" ? 1 : -1;
+    try {
+      const r = await runTransaction(ref(db, "store/fruits/" + key + "/stock"), n => Math.min(9999, Math.max(0, Math.floor(Number(n) || 0) + delta)));
+      logAct("fruit", "Stok " + f.name + ": " + (Number(f.stock) || 0) + " → " + r.snapshot.val());
+    } catch (err){
+      console.error(err);
+      fruitNote("Gagal mengubah stok.");
+    }
+  } else if (act === "edit"){
+    fruitEditing = key;
+    g("fName").value = f.name || ""; g("fPrice").value = f.price != null ? f.price : "";
+    g("fStock").value = f.stock != null ? f.stock : ""; g("fDesc").value = f.desc || "";
+    g("fSubmit").textContent = "Simpan Perubahan";
+    g("fCancel").hidden = false;
+    g("fruitForm").scrollIntoView({ behavior: "smooth", block: "center" });
+  } else if (act === "del"){
+    if (!confirm('Hapus fruit "' + f.name + '" dari toko?')) return;
+    try {
+      await remove(ref(db, "store/fruits/" + key));
+      if (fruitEditing === key) resetFruitForm();
+      logAct("fruit", "Menghapus fruit: " + f.name);
+      fruitNote("✓ Fruit dihapus");
+    } catch (err){
+      console.error(err);
+      fruitNote("Gagal menghapus fruit.");
+    }
+  }
+});
+
+/* ---------- login / logout ---------- */
+g("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const u = g("user").value.trim().toLowerCase();
+  const p = g("pass").value;
+  const err = g("err"), btn = g("submit");
+  err.textContent = "";
+  if (!fbReady){ err.textContent = "Belum tersambung ke server — muat ulang halaman."; return; }
+  if (!u || !p){ err.textContent = "Isi username dan password."; return; }
+  const loginEmail = usernameToEmail(u);
+  if (!loginEmail){ err.textContent = "Username atau password salah."; return; }
+  btn.disabled = true; btn.textContent = "Memeriksa…";
+  try {
+    await signInWithEmailAndPassword(auth, loginEmail, p);
+    g("pass").value = "";
+  } catch (ex){
+    console.error(ex);
+    err.textContent = ex.code === "auth/network-request-failed"
+      ? "Koneksi bermasalah, coba lagi."
+      : "Username atau password salah.";
+  } finally {
+    btn.disabled = false; btn.textContent = "Masuk";
+  }
+});
+g("logout").addEventListener("click", async () => {
+  if (!fbReady) return;
+  await goOffline();
+  try { await signOut(auth); } catch (e) { console.error(e); }
+});
+
+/* ---------- status login ---------- */
+function startAuthWatch(){
+  onAuthStateChanged(auth, async u => {
+    const my = ++authSeq;
+    let ok = false, main = false, name = "";
+    if (u && !u.isAnonymous){
+      if (u.email === ADMIN_EMAIL){ ok = true; main = true; name = "AdminVince"; }
+      else {
+        try {
+          const s = await get(ref(db, "admins/" + u.uid));
+          ok = s.exists();
+          name = ok ? String((s.val() && s.val().username) || "admin") : "";
+        } catch (e) { ok = false; }
+      }
+      if (my !== authSeq) return;   // ada perubahan login yang lebih baru
+      if (!ok){
+        setStatus("Akun ini bukan admin.");
+        try { await signOut(auth); } catch (e) {}
+        return;
+      }
+    }
+    stopPresence(); stopDm();
+    isAdmin = ok;
+    me = ok ? { uid: u.uid, name } : null;
+    stopAll();
+    active = null; msgs = []; chats = []; labels = {}; labelErr = ""; notifSeen = {}; notifReady = false;
+    updateTitle();
+    showApp(isAdmin);
+    if (isAdmin){
+      ensureSW();
+      renderList(); renderConv();
+      startList(); startStore();
+      startPresence(); startDm();
+      if (!main) startSelfWatch(u.uid);
+    }
+  });
+}
+
+/* ---------- sambungkan ke Firebase ---------- */
+try {
+  const B = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const [A1, A2, A3] = await Promise.all([
+    import(B + "firebase-app.js"),
+    import(B + "firebase-auth.js"),
+    import(B + "firebase-database.js")
+  ]);
+  ({ initializeApp } = A1);
+  ({ getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = A2);
+  ({ getDatabase, ref, push, set, update, remove, get, onValue, onDisconnect, query, limitToLast, serverTimestamp, runTransaction } = A3);
+  app  = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db   = getDatabase(app);
+  fbReady = true;
+  startAuthWatch();
+} catch (err){
+  fbError = err;
+  console.error("Firebase gagal dimuat:", err);
+  setStatus(location.protocol === "file:"
+    ? "⚠ Buka lewat alamat https:// (GitHub Pages), bukan file lokal."
+    : "⚠ Belum tersambung ke server: " + String(err.code || err.message || err).slice(0, 90));
+}
+</script>
+<style>
+.aksi{display:none}
+.kutip{border-left:4px solid var(--red);background:#ffe3e3;color:#111!important;padding:5px 9px;margin-bottom:6px;font-size:12px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.msg .bubble .kutip,.msg .bubble .kutip *{color:#111!important}
+#balasBar{display:none;align-items:center;gap:8px;padding:8px 12px;border-top:2px solid var(--red);background:#ffe3e3;color:#111}
+#balasBar.ada{display:flex}
+#balasBar div{flex:1;min-width:0;border-left:4px solid var(--red);padding-left:8px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#balasBar button{background:none;border:0;font-size:18px;color:var(--red);cursor:pointer}
+.msg .bubble{cursor:pointer}
+@media (pointer:coarse){.msg .bubble,.msg .bubble *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+</style>
+<style id="aksiBuka"></style>
+<script>
+/* ketuk pesan untuk memunculkan tombol; bar kutipan balasan */
+let pesanBuka='';
+window.batalBalas=()=>{ window.balasan=null; const b=document.getElementById('balasBar'); if(b) b.classList.remove('ada'); };
+window.pasangBalas=(text,input,ruang)=>{
+  let bar=document.getElementById('balasBar');
+  if(!bar){
+    bar=document.createElement('div'); bar.id='balasBar';
+    bar.innerHTML='<div></div><button type="button" aria-label="Batal">✕</button>';
+    bar.lastChild.onclick=window.batalBalas;
+  }
+  input.form.before(bar);
+  bar.firstChild.textContent=text; bar.classList.add('ada');
+  window.balasan={text,ruang};
+  input.focus();
+};
+// tekan tahan pesan (atau klik kanan) untuk Salin / Balas / Hapus
+let tahan=0, awalX=0, awalY=0, baruDitahan=false;
+const bukaAksi=k=>{
+  pesanBuka=k;
+  document.getElementById('aksiBuka').textContent=k?'.msg:has([data-k="'+CSS.escape(k)+'"]) .aksi{display:flex}':'';
+};
+const kunciPesan=el=>{
+  const bubble=el.closest('.msg .bubble');
+  const b=bubble && bubble.closest('.msg').querySelector('[data-k]');
+  return b ? b.dataset.k : '';
+};
+const batalTahan=()=>clearTimeout(tahan);
+document.addEventListener('pointerdown',e=>{
+  baruDitahan=false; batalTahan();
+  const k=kunciPesan(e.target);
+  if(!k || e.button>0) return;
+  awalX=e.clientX; awalY=e.clientY;
+  tahan=setTimeout(()=>{ baruDitahan=true; bukaAksi(k); if(navigator.vibrate) navigator.vibrate(30); },450);
+});
+document.addEventListener('pointermove',e=>{ if(Math.hypot(e.clientX-awalX,e.clientY-awalY)>10) batalTahan(); });
+['pointerup','pointercancel','scroll'].forEach(n=>document.addEventListener(n,batalTahan,true));
+document.addEventListener('contextmenu',e=>{
+  const k=kunciPesan(e.target);
+  if(!k) return;
+  e.preventDefault(); batalTahan(); baruDitahan=true; bukaAksi(k);
+});
+document.addEventListener('click',e=>{
+  if(baruDitahan){ baruDitahan=false; e.preventDefault(); e.stopPropagation(); return; }  // jangan ikut membuka foto
+  const aksi=e.target.closest('[data-aksi]');
+  if(aksi){ if(aksi.dataset.aksi!=='salin') setTimeout(()=>bukaAksi(''),0); return; }
+  if(pesanBuka) bukaAksi('');
+},true);
+</script>
+<style id="menuPesan">
+.msg .aksi{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:800;flex-direction:column;gap:0;width:230px;margin:0;background:#fff;border:3px solid #111;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.msg .aksi button{width:100%;padding:15px 18px;text-align:left;text-decoration:none;font-size:15px;color:#111!important;border-bottom:1px solid #ddd}
+.msg .aksi button:last-child{border-bottom:0}
+.msg .aksi button[data-aksi="hapus"]{color:#e30613!important}
+</style>
+<!-- Ikon: mengganti emoji di tampilan -->
+<style>.ik{width:1.15em;height:1.15em;vertical-align:-.2em;display:inline-block;flex:none}.q-chip::before{content:""!important}</style>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.383.0/dist/umd/lucide.min.js"></script>
+<script>
+(function(){
+  if (!window.lucide) return;   // gagal dimuat: emoji tetap tampil
+  const PETA = {'👤':'User','📖':'BookOpen','⭐':'Star','📦':'Package','⏳':'Hourglass','❓':'CircleHelp','✏':'Pencil','⚔':'Swords','🍎':'Apple','🔥':'Flame','💬':'MessageCircle','📷':'Camera','⬇':'Download','⬆':'Upload','🎥':'Video','📢':'Megaphone','↩':'Reply','🧮':'Calculator','🔁':'Repeat','🧾':'Receipt','📝':'FilePen','🔒':'Lock','🥇':'Medal','💎':'Gem','👑':'Crown','🏆':'Trophy','😴':'Moon','⏸':'Pause','💳':'CreditCard','✅':'CircleCheck','📅':'Calendar','🔔':'Bell','🔕':'BellOff','🛠':'Wrench','🗑':'Trash2','💰':'Banknote','📋':'ClipboardList','🕓':'Clock','⚑':'Flag','🎟':'Ticket','📱':'Smartphone','▶':'Play','🟢':'CircleCheck','📲':'Smartphone','👇':'ArrowDown','👆':'ArrowUp','🏷':'Tag','🎁':'Gift','⚠':'TriangleAlert','🙏':'Heart'};
+  const POLA = new RegExp('(' + Object.keys(PETA).join('|') + ')\\uFE0F?', 'gu');
+  const LEWATI = 'script,style,svg,textarea,input,.receipt';
+  function olah(n){
+    const induk = n.parentElement, teks = n.nodeValue;
+    POLA.lastIndex = 0;
+    if (!induk || !POLA.test(teks) || induk.closest(LEWATI)) return;
+    // isi pesan chat dibiarkan apa adanya, kecuali tombol di dalamnya
+    if (induk.closest('.bubble') && !induk.closest('button')) return;
+    if (induk.tagName === 'OPTION'){ n.nodeValue = teks.replace(POLA, '').trim(); return; }
+    const hasil = document.createDocumentFragment();
+    teks.split(POLA).forEach((bagian, i) => {
+      if (i % 2 === 0){ if (bagian) hasil.append(bagian); return; }
+      const data = lucide[PETA[bagian]] || (lucide.icons && lucide.icons[PETA[bagian]]);
+      if (!data){ hasil.append(bagian); return; }
+      const ikon = lucide.createElement(data);
+      ikon.setAttribute('class', 'ik'); ikon.setAttribute('aria-hidden', 'true');
+      hasil.append(ikon);
+    });
+    n.replaceWith(hasil);
+  }
+  function telusuri(akar){
+    if (akar.nodeType === 3) return olah(akar);
+    if (akar.nodeType !== 1) return;
+    const w = document.createTreeWalker(akar, NodeFilter.SHOW_TEXT), daftar = [];
+    while (w.nextNode()) daftar.push(w.currentNode);
+    daftar.forEach(olah);
+  }
+  telusuri(document.body);
+  new MutationObserver(perubahan => perubahan.forEach(p => {
+    if (p.type === 'characterData') olah(p.target);
+    else p.addedNodes.forEach(telusuri);
+  })).observe(document.body, { childList: true, subtree: true, characterData: true });
+})();
+</script>
+</body>
+</html>
